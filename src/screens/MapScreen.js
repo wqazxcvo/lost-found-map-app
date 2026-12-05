@@ -29,8 +29,9 @@ export default function MapScreen({ cat, days, keep = 'all' }) {
   return (
     <View style={{ flex: 1 }}>
       <Header title={cat ? `분실물 지도 · ${catById(cat).label}` : '분실물 지도'} onBack={nav.back} />
-      <View style={{ flex: 1 }}>
-        <KakaoMap data={mapData} onTap={onPin} locate style={{ flex: 1 }} />
+      {/* 지도가 아래 버튼 바(뒤로·홈) 뒤로 숨지 않게 그 높이만큼 띄워요 */}
+      <View style={{ flex: 1, paddingBottom: insets.bottom, backgroundColor: '#fff' }}>
+        <KakaoMap data={mapData} onTap={onPin} locate locateStyle={{ right: 12, bottom: 16 }} style={{ flex: 1 }} />
 
         {!b ? (
           <View style={[s.hint, { top: 12 }]} pointerEvents="none">
@@ -38,7 +39,7 @@ export default function MapScreen({ cat, days, keep = 'all' }) {
             <Text style={s.hintText}>보관함을 누르면 그 안의 물건을 보여 드려요</Text>
           </View>
         ) : (
-          <View style={[s.panel, { paddingBottom: insets.bottom + 12 }]}>
+          <View style={[s.panel, { bottom: insets.bottom, paddingBottom: 12 }]}>
             <View style={s.panelHead}>
               <View style={{ flex: 1 }}>
                 <Text style={s.panelTitle}>

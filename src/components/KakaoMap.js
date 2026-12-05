@@ -12,8 +12,9 @@ import { mapHtml } from './mapHtml';
 
 // data: { pins, fitKey, center, level, interactive, pickable, pick }
 // locate: 오른쪽 아래(확대 막대 왼쪽)에 "내 위치" 버튼을 보여 줘요. 누르면 파란 점을 찍고 그곳으로 옮겨요.
+// locateStyle: 버튼 자리를 화면마다 바꾸고 싶을 때 (예: 큰 지도에서는 오른쪽 끝)
 // onLocate(위치): 내 위치를 찾았을 때 불러요 (예: 그 자리에 핀 찍기)
-export default function KakaoMap({ data: given, onTap, onPick, onLocate, locate, style }) {
+export default function KakaoMap({ data: given, onTap, onPick, onLocate, locate, locateStyle, style }) {
   const { toast } = useApp();
   const html = useMemo(() => mapHtml(KAKAO_JS_KEY), []);
   const [me, setMe] = useState(null);
@@ -48,7 +49,7 @@ export default function KakaoMap({ data: given, onTap, onPick, onLocate, locate,
   };
 
   const locateBtn = locate ? (
-    <Pressable accessibilityRole="button" accessibilityLabel="내 위치" onPress={findMe} style={({ pressed }) => [s.locate, pressed && { opacity: 0.8 }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel="내 위치" onPress={findMe} style={({ pressed }) => [s.locate, locateStyle, pressed && { opacity: 0.8 }]}>
       {finding ? <ActivityIndicator size="small" color={C.brand} /> : <Ionicons name="locate" size={22} color={me ? '#1e88e5' : C.ink2} />}
     </Pressable>
   ) : null;
