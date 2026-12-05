@@ -33,7 +33,7 @@ export default function MapScreen({ cat, days, keep = 'all' }) {
         <KakaoMap data={mapData} onTap={onPin} locate style={{ flex: 1 }} />
 
         {!b ? (
-          <View style={[s.hint, { bottom: insets.bottom + 16 }]} pointerEvents="none">
+          <View style={[s.hint, { top: 12 }]} pointerEvents="none">
             <Ionicons name="hand-left-outline" size={16} color={C.ink2} />
             <Text style={s.hintText}>보관함을 누르면 그 안의 물건을 보여 드려요</Text>
           </View>

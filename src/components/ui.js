@@ -39,10 +39,11 @@ export function IconBtn({ icon, onPress, label, color = C.ink, badge, size = 24 
   );
 }
 
-export function Chip({ label, on, onPress, dot, small }) {
+export function Chip({ label, on, onPress, dot, small, icon }) {
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: !!on }} onPress={onPress} style={[S.chip, small && S.chipSmall, on && S.chipOn]}>
       {dot !== undefined ? <ColorDot id={dot} /> : null}
+      {icon ? <Ionicons name={icon} size={small ? 15 : 17} color={on ? '#fff' : C.brand} /> : null}
       <Text style={[S.chipText, small && { fontSize: 13 }, on && S.chipTextOn]}>{label}</Text>
     </Pressable>
   );

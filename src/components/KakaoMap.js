@@ -11,7 +11,7 @@ import { C } from '../theme';
 import { mapHtml } from './mapHtml';
 
 // data: { pins, fitKey, center, level, interactive, pickable, pick }
-// locate: 오른쪽 위에 "내 위치" 버튼을 보여 줘요. 누르면 파란 점을 찍고 그곳으로 옮겨요.
+// locate: 오른쪽 아래(확대 막대 왼쪽)에 "내 위치" 버튼을 보여 줘요. 누르면 파란 점을 찍고 그곳으로 옮겨요.
 // onLocate(위치): 내 위치를 찾았을 때 불러요 (예: 그 자리에 핀 찍기)
 export default function KakaoMap({ data: given, onTap, onPick, onLocate, locate, style }) {
   const { toast } = useApp();
@@ -124,7 +124,7 @@ export default function KakaoMap({ data: given, onTap, onPick, onLocate, locate,
 
 const s = StyleSheet.create({
   locate: {
-    position: 'absolute', top: 10, right: 10, width: 42, height: 42, borderRadius: 21, backgroundColor: '#fff',
+    position: 'absolute', bottom: 12, right: 54, width: 42, height: 42, borderRadius: 21, backgroundColor: '#fff',
     alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 4,
   },
 });

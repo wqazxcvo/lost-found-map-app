@@ -28,7 +28,7 @@ export default function DayPicker({ value, onChange, allowEmpty }) {
         {quick.map((q) => (
           <Chip key={q.label} label={q.label} on={value === q.ymd} onPress={() => onChange(allowEmpty && value === q.ymd ? null : q.ymd)} />
         ))}
-        <Chip label={custom ? `📅 ${m}월 ${d}일` : '📅 달력에서 고르기'} on={custom} onPress={() => setOpen(true)} />
+        <Chip icon="calendar-outline" label={custom ? `${m}월 ${d}일` : '달력에서 고르기'} on={custom} onPress={() => setOpen(true)} />
       </Wrap>
       <Sheet visible={open} title="날짜 고르기" onClose={() => setOpen(false)}>
         <Calendar
