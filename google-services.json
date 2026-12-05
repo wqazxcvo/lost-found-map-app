@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "716018614370",
+    "project_id": "sdhs000",
+    "storage_bucket": "sdhs000.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:716018614370:android:d136b884c3e393c00e513b",
+        "android_client_info": {
+          "package_name": "com.dohyewon.lostfoundmap"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBEcyXx5zfduHR6592VsHpi9xJpJ-7RlqE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:716018614370:android:139338f9edba06320e513b",
+        "android_client_info": {
+          "package_name": "com.example.flutter_meow"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBEcyXx5zfduHR6592VsHpi9xJpJ-7RlqE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

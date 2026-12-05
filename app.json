@@ -1,24 +1,64 @@
 {
   "expo": {
-    "name": "lost-found-native",
-    "slug": "lost-found-native",
-    "version": "1.0.0",
+    "name": "분실물 지도",
+    "slug": "lost-found-map",
+    "scheme": "lostfoundmap",
+    "owner": "qazxcv19",
+    "version": "1.0.4",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
+    "backgroundColor": "#f6f6f9",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": false,
+      "bundleIdentifier": "com.dohyewon.lostfoundmap"
     },
     "android": {
+      "package": "com.dohyewon.lostfoundmap",
+      "versionCode": 5,
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#6a4ce0",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
-      }
+      },
+      "googleServicesFile": "./google-services.json",
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "color": "#6a4ce0"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "주운 물건이나 찾아간 물건 사진을 고르기 위해 사진 접근 권한이 필요해요.",
+          "cameraPermission": "주운 물건이나 찾아간 물건 사진을 찍기 위해 카메라 권한이 필요해요.",
+          "microphonePermission": false
+        }
+      ],
+      "expo-font",
+      [
+        "expo-navigation-bar",
+        {
+          "style": "dark",
+          "enforceContrast": false
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "3834e20e-1400-45e6-aab2-76a8a52eda16"
+      }
     }
   }
 }
