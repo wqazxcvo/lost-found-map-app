@@ -44,6 +44,11 @@ export const colorById = (id) => COLORS.find((c) => c.id === id) || COLORS[COLOR
 export const boxById = (id) => BOXES.find((b) => b.id === id) || null;
 export const isPrivate = (catId) => !!catById(catId).private;
 
+// 화면에 보여 줄 품목·색 이름. "기타"를 고르고 직접 적었으면 적은 글자를 보여 줘요.
+// 예: { category: 'etc', catEtc: '우산' } → '우산'
+export const catLabel = (o) => (o?.category === 'etc' && o.catEtc ? o.catEtc : catById(o?.category).label);
+export const colorLabel = (o) => (o?.color === 'etc' && o.colorEtc ? o.colorEtc : colorById(o?.color).label);
+
 // 물건이 어디 있는지 한 줄로
 export const placeText = (it) =>
   it.keeping === 'self' ? '주운 분이 직접 보관 중' : boxById(it.boxId)?.name || '보관함';

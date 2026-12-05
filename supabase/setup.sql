@@ -17,7 +17,9 @@ create table if not exists public.items (
   id uuid primary key default gen_random_uuid(),
   owner uuid not null default auth.uid() references auth.users on delete cascade,
   category text not null,
+  cat_etc text,                       -- 품목 '기타'일 때 직접 적은 이름
   color text not null,
+  color_etc text,                     -- 색상 '기타'일 때 직접 적은 색
   keeping text not null default 'box' check (keeping in ('box', 'self')), -- box: 보관함, self: 직접 보관 중
   box_id text,
   handover text,                      -- 직접 보관 중일 때 전달 방법
@@ -40,7 +42,11 @@ create table if not exists public.lost (
   category text not null,
   color text not null,
   any_color boolean not null default false, -- 색이 달라도 알림
+  cat_etc text,
+  color_etc text,
   place text,
+  lost_lat double precision,          -- 잃어버린 곳 (지도 핀)
+  lost_lng double precision,
   lost_on date,
   memo text,
   status text not null default 'open' check (status in ('open', 'closed')),
@@ -202,7 +208,8 @@ begin
       and (l.any_color or l.color = new.color) and l.owner <> new.owner
   loop
     perform send_notice(r.owner, 'match', new.id, null, '비슷한 물건이 들어왔어요',
-      trim(color_label(new.color) || ' ' || cat_label(new.category)) || ' · ' || place_label(new));
+      trim(coalesce(nullif(new.color_etc, ''), color_label(new.color)) || ' ' ||
+           coalesce(nullif(new.cat_etc, ''), cat_label(new.category))) || ' · ' || place_label(new));
   end loop;
   return new;
 end $$;

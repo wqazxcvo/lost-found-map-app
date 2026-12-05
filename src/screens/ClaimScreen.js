@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useApp } from '../AppContext';
-import { catById, isPrivate, josa } from '../catalog';
+import { catLabel, isPrivate, josa } from '../catalog';
 import PhotoField from '../components/PhotoField';
 import { Bottom, Btn, Empty, Field, Header, Note } from '../components/ui';
 import { C } from '../theme';
@@ -31,7 +31,7 @@ export default function ClaimScreen({ id }) {
       </View>
     );
 
-  const label = catById(it.category).label;
+  const label = catLabel(it);
 
   const send = async () => {
     if (!photo) return setErr('찾아간 물건 사진을 올려 주세요.');

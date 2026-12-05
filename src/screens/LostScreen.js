@@ -4,15 +4,17 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useApp } from '../AppContext';
 import { CATEGORIES, COLORS } from '../catalog';
-import { today } from '../store';
-import { DAY_CHOICES, pleaseChoose } from '../util';
+import { pleaseChoose } from '../util';
 import LoginCard from '../components/LoginCard';
+import PlacePicker from '../components/PlacePicker';
+import DayPicker from '../components/DayPicker';
 import { Bottom, Btn, Chip, Field, Header, Input, Note, Wrap } from '../components/ui';
 import { C } from '../theme';
 
-export default function LostScreen({ cat }) {
+export default function LostScreen({ cat, catEtc = '' }) {
   const { user, store, nav, toast, refresh } = useApp();
-  const [f, setF] = useState({ category: cat && cat !== '__none' ? cat : null, color: null, anyColor: false, place: '', day: null, memo: '' });
+  const [f, setF] = useState({ category: cat && cat !== '__none' ? cat : null, catEtc, color: null, colorEtc: '', anyColor: false, pin: null, place: '', day: null, memo: '' });
+  const [scrollOn, setScrollOn] = useState(true);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (p) => {
@@ -38,15 +40,19 @@ export default function LostScreen({ cat }) {
     try {
       const d = {
         category: f.category,
+        catEtc: f.category === 'etc' ? f.catEtc.trim() : '',
         color: f.color || 'etc',
+        colorEtc: f.color === 'etc' ? f.colorEtc.trim() : '',
         anyColor: f.anyColor || !f.color,
         place: f.place.trim(),
-        lostOn: f.day === null ? null : today(f.day),
+        lostLat: f.pin?.lat ?? null,
+        lostLng: f.pin?.lng ?? null,
+        lostOn: f.day,
         memo: f.memo.trim(),
       };
       await store.addLost(d);
       await refresh();
-      nav.replace('lostDone', { category: d.category, color: d.color, anyColor: d.anyColor });
+      nav.replace('lostDone', { category: d.category, color: d.color, anyColor: d.anyColor, catEtc: d.catEtc, colorEtc: d.colorEtc });
     } catch (e) {
       toast(e.message || '등록하지 못했어요. 인터넷 연결을 확인해 주세요.');
     } finally {
@@ -57,7 +63,7 @@ export default function LostScreen({ cat }) {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Header title="분실물 등록" onBack={nav.back} />
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}>
+      <ScrollView scrollEnabled={scrollOn} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}>
         <Text style={s.sub}>품목과 색상이 같은 물건이 들어오면 바로 알려 드려요.</Text>
         <Field title="품목">
           <Wrap>
@@ -65,6 +71,9 @@ export default function LostScreen({ cat }) {
               <Chip key={c.id} label={c.label} on={f.category === c.id} onPress={() => set({ category: c.id })} />
             ))}
           </Wrap>
+          {f.category === 'etc' ? (
+            <Input value={f.catEtc} onChangeText={(catEtc) => set({ catEtc })} maxLength={20} placeholder="어떤 물건인가요? 예: 우산, 안경" style={{ marginTop: 10 }} autoFocus />
+          ) : null}
         </Field>
         <Field title="색상">
           <Wrap>
@@ -72,6 +81,9 @@ export default function LostScreen({ cat }) {
               <Chip key={c.id} label={c.label} dot={c.id} on={f.color === c.id} onPress={() => set({ color: c.id })} />
             ))}
           </Wrap>
+          {f.color === 'etc' ? (
+            <Input value={f.colorEtc} onChangeText={(colorEtc) => set({ colorEtc })} maxLength={12} placeholder="어떤 색인가요? 예: 하늘색, 분홍" style={{ marginTop: 10 }} autoFocus />
+          ) : null}
           <Pressable style={s.toggle} onPress={() => set({ anyColor: !f.anyColor })}>
             <View style={{ flex: 1 }}>
               <Text style={s.toggleT}>색이 달라도 알려 주세요</Text>
@@ -81,14 +93,11 @@ export default function LostScreen({ cat }) {
           </Pressable>
         </Field>
         <Field title="잃어버린 곳" optional>
-          <Input value={f.place} onChangeText={(place) => set({ place })} maxLength={40} placeholder="예: 오석관 2층 열람실" />
+          <PlacePicker what="잃어버린 곳" value={f.pin} onChange={(pin) => set({ pin })} onLock={(on) => setScrollOn(!on)} />
+          <Input value={f.place} onChangeText={(place) => set({ place })} maxLength={40} placeholder="자세히 적어도 좋아요. 예: 오석관 2층 열람실" style={{ marginTop: 8 }} />
         </Field>
         <Field title="잃어버린 날" optional>
-          <Wrap>
-            {DAY_CHOICES.map((d) => (
-              <Chip key={d.id} label={d.label} on={f.day === d.id} onPress={() => set({ day: f.day === d.id ? null : d.id })} />
-            ))}
-          </Wrap>
+          <DayPicker value={f.day} onChange={(day) => set({ day })} allowEmpty />
         </Field>
         <Field title="특징 메모" optional>
           <Input value={f.memo} onChangeText={(memo) => set({ memo })} multiline maxLength={80} placeholder="나만 보이는 메모예요" />

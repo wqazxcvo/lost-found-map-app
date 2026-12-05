@@ -1,6 +1,6 @@
 // 체험 모드와 Supabase 모드가 같이 쓰는 규칙이에요.
 
-import { catById, colorById, placeText } from '../catalog';
+import { catLabel, colorLabel, placeText } from '../catalog';
 
 export const DAY = 24 * 60 * 60 * 1000;
 
@@ -18,7 +18,7 @@ export const sortNew = (a, b) => b.createdAt - a.createdAt;
 // 같은 물건인지: 품목이 같고, 색이 같거나 "색 무관"으로 알림을 걸었을 때
 export const matches = (lost, item) => lost.category === item.category && (lost.anyColor || lost.color === item.color);
 
-export const matchBody = (it) => `${colorById(it.color).label} ${catById(it.category).label} · ${placeText(it)}`.trim();
+export const matchBody = (it) => `${colorLabel(it)} ${catLabel(it)} · ${placeText(it)}`.trim();
 
 // "오늘" 날짜 (YYYY-MM-DD, 한국 시간)
 export function today(offsetDays = 0) {

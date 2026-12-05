@@ -1,6 +1,6 @@
 // 찾기 화면과 "지도 크게 보기" 화면이 같이 쓰는 걸러내기 규칙
 
-import { BOXES, catById } from '../catalog';
+import { BOXES, catLabel } from '../catalog';
 import { isVisible, today } from '../store';
 import { boxPins } from '../components/KakaoMap';
 
@@ -27,7 +27,7 @@ export function mapPins(items, selectedBox) {
   items.forEach((i) => i.keeping !== 'self' && (counts[i.boxId] = (counts[i.boxId] || 0) + 1));
   const dots = items
     .filter((i) => i.keeping === 'self' && i.foundLat)
-    .map((i) => ({ id: 'item:' + i.id, kind: 'dot', lat: i.foundLat, lng: i.foundLng, label: catById(i.category).label, tap: true }));
+    .map((i) => ({ id: 'item:' + i.id, kind: 'dot', lat: i.foundLat, lng: i.foundLng, label: catLabel(i), tap: true }));
   return [...boxPins(BOXES, counts, selectedBox), ...dots];
 }
 

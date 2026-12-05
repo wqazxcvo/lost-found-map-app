@@ -4,7 +4,7 @@ import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Tex
 import { useInsets } from '../lib/insets';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { C, R, shadow } from '../theme';
-import { catById, colorById, isPrivate, placeText } from '../catalog';
+import { catLabel, colorById, colorLabel, isPrivate, placeText } from '../catalog';
 import { timeAgo } from '../util';
 
 export { Ionicons };
@@ -138,9 +138,9 @@ export function ItemRow({ item, onPress, right }) {
       <Thumb item={item} />
       <View style={S.rowMain}>
         <View style={S.rowTitle}>
-          <Text style={S.rowStrong}>{catById(item.category).label}</Text>
+          <Text style={S.rowStrong}>{catLabel(item)}</Text>
           <ColorDot id={item.color} size={12} />
-          <Text style={S.rowColor}>{colorById(item.color).label}</Text>
+          <Text style={S.rowColor}>{colorLabel(item)}</Text>
         </View>
         <Text style={S.rowWhere} numberOfLines={1}>
           {placeText(item)}

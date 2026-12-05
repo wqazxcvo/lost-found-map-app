@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useApp } from '../AppContext';
-import { REPORT_REASONS, boxById, catById, colorById, isPrivate, placeText } from '../catalog';
+import { REPORT_REASONS, boxById, catLabel, colorLabel, isPrivate, placeText } from '../catalog';
 import { isVisible } from '../store';
 import { dateText, dayText, timeAgo } from '../util';
 import KakaoMap from '../components/KakaoMap';
@@ -49,10 +49,10 @@ export default function ItemScreen({ id }) {
   const mine = user && it.owner === user.id;
   const myClaim = data.myClaims.find((c) => c.itemId === it.id && c.status === 'pending');
   const gone = !isVisible(it);
-  const cat = catById(it.category).label;
+  const cat = catLabel(it);
 
   const share = () =>
-    Share.share({ message: `[분실물 지도] ${cat}(${colorById(it.color).label}) · ${placeText(it)}에 있어요. 혹시 네 거야?` }).catch(() => {});
+    Share.share({ message: `[분실물 지도] ${cat}(${colorLabel(it)}) · ${placeText(it)}에 있어요. 혹시 네 거야?` }).catch(() => {});
 
   const report = () => {
     if (!requireLogin('신고하려면 로그인이 필요해요')) return;
@@ -135,7 +135,7 @@ export default function ItemScreen({ id }) {
             <Fact k="색상">
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <ColorDot id={it.color} />
-                <Text style={s.v}>{colorById(it.color).label}</Text>
+                <Text style={s.v}>{colorLabel(it)}</Text>
               </View>
             </Fact>
             {box ? (

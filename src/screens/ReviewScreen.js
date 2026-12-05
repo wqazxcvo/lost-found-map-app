@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useApp } from '../AppContext';
-import { catById, colorById, josa, placeText } from '../catalog';
+import { catLabel, colorLabel, josa, placeText } from '../catalog';
 import { timeAgo } from '../util';
 import { Bottom, Btn, Empty, Header, Ionicons } from '../components/ui';
 import { C, R } from '../theme';
@@ -79,7 +79,7 @@ export default function ReviewScreen({ id }) {
     );
   }
 
-  const label = it ? catById(it.category).label : '물건';
+  const label = it ? catLabel(it) : '물건';
   return (
     <View style={{ flex: 1 }}>
       {head}
@@ -105,7 +105,7 @@ export default function ReviewScreen({ id }) {
         </View>
         {it ? (
           <Text style={s.meta}>
-            {label} · {colorById(it.color).label} · {placeText(it)}
+            {label} · {colorLabel(it)} · {placeText(it)}
             {'\n'}요청 {timeAgo(c.createdAt)}
           </Text>
         ) : null}

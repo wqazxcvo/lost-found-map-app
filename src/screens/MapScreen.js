@@ -30,7 +30,7 @@ export default function MapScreen({ cat, days, keep = 'all' }) {
     <View style={{ flex: 1 }}>
       <Header title={cat ? `분실물 지도 · ${catById(cat).label}` : '분실물 지도'} onBack={nav.back} />
       <View style={{ flex: 1 }}>
-        <KakaoMap data={mapData} onTap={onPin} style={{ flex: 1 }} />
+        <KakaoMap data={mapData} onTap={onPin} locate style={{ flex: 1 }} />
 
         {!b ? (
           <View style={[s.hint, { bottom: insets.bottom + 16 }]} pointerEvents="none">

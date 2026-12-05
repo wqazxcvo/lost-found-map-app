@@ -1,4 +1,4 @@
-// 주운 곳 고르기: 지도를 눌러 빨간 점을 찍어요.
+// 장소 고르기 (크게 보기): 지도를 눌러 빨간 핀을 찍거나, "내 위치" 버튼으로 지금 있는 곳을 골라요.
 
 import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -8,19 +8,22 @@ import KakaoMap, { boxPins } from '../components/KakaoMap';
 import { Bottom, Btn, Header, Ionicons } from '../components/ui';
 import { C } from '../theme';
 
-export default function PickPlaceScreen({ initial, onPick }) {
+export default function PickPlaceScreen({ initial, onPick, what = '주운 곳' }) {
   const { nav } = useApp();
   const [pick, setPick] = useState(initial || null);
-  const data = useMemo(() => ({ pins: boxPins(BOXES, {}, null, false), fitKey: 'pick', interactive: true, pickable: true, pick }), [pick]);
+  const data = useMemo(
+    () => ({ pins: boxPins(BOXES, {}, null, false), fitKey: 'pick', center: initial || undefined, interactive: true, pickable: true, pick }),
+    [pick, initial],
+  );
 
   return (
     <View style={{ flex: 1 }}>
-      <Header title="주운 곳 고르기" onBack={nav.back} />
+      <Header title={`${what} 고르기`} onBack={nav.back} />
       <View style={s.tip}>
         <Ionicons name="hand-left-outline" size={18} color={C.brandInk} />
-        <Text style={s.tipText}>지도에서 물건을 주운 곳을 눌러 주세요.</Text>
+        <Text style={s.tipText}>지도를 누르거나, 오른쪽 위 버튼으로 내 위치를 골라요.</Text>
       </View>
-      <KakaoMap data={data} onPick={setPick} style={{ flex: 1 }} />
+      <KakaoMap data={data} onPick={setPick} onLocate={setPick} locate style={{ flex: 1 }} />
       <Bottom>
         <Btn
           label={pick ? '이 위치로 할게요' : '지도를 눌러 위치를 골라 주세요'}
@@ -38,5 +41,5 @@ export default function PickPlaceScreen({ initial, onPick }) {
 
 const s = StyleSheet.create({
   tip: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginBottom: 10, padding: 12, borderRadius: 12, backgroundColor: C.brandWeak },
-  tipText: { fontSize: 14, color: C.brandInk, fontWeight: '600' },
+  tipText: { flex: 1, fontSize: 14, color: C.brandInk, fontWeight: '600' },
 });

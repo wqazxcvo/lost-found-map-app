@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useInsets } from '../lib/insets';
 import { useApp } from '../AppContext';
-import { catById, colorById } from '../catalog';
+import { catLabel, colorLabel } from '../catalog';
 import { isVisible } from '../store';
 import { timeAgo } from '../util';
 import { currentPushToken } from '../lib/push';
@@ -90,7 +90,7 @@ export default function MeScreen() {
                 <Ionicons name="hand-left-outline" size={22} color={C.warn} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={s.t}>{catById(c.item?.category).label} 수령 확인 요청</Text>
+                <Text style={s.t}>{catLabel(c.item)} 수령 확인 요청</Text>
                 <Text style={s.b}>찾아간 분의 사진을 확인해 주세요 · {timeAgo(c.createdAt)}</Text>
               </View>
               <Tag text="확인하기" kind="warn" />
@@ -128,17 +128,17 @@ export default function MeScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                  <Text style={s.t}>{catById(l.category).label}</Text>
+                  <Text style={s.t}>{catLabel(l)}</Text>
                   {l.anyColor ? (
                     <Text style={s.b}>· 색 무관</Text>
                   ) : (
                     <>
                       <ColorDot id={l.color} size={12} />
-                      <Text style={s.b}>{colorById(l.color).label}</Text>
+                      <Text style={s.b}>{colorLabel(l)}</Text>
                     </>
                   )}
                 </View>
-                <Text style={s.b}>{l.place || '알림 받는 중'}</Text>
+                <Text style={s.b}>{l.place || (l.lostLat ? '지도에 표시한 곳' : '알림 받는 중')}</Text>
                 <Text style={s.when}>{timeAgo(l.createdAt)} 등록</Text>
               </View>
               <Btn small kind="ghost" label="찾았어요" onPress={act(() => store.closeLost(l.id), '찾으셨다니 다행이에요! 알림을 껐어요.')} />

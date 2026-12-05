@@ -13,7 +13,9 @@ const toItem = (r) => ({
   id: r.id,
   owner: r.owner,
   category: r.category,
+  catEtc: r.cat_etc || '',
   color: r.color,
+  colorEtc: r.color_etc || '',
   keeping: r.keeping,
   boxId: r.box_id,
   handover: r.handover,
@@ -33,9 +35,13 @@ const toItem = (r) => ({
 const toLost = (r) => ({
   id: r.id,
   category: r.category,
+  catEtc: r.cat_etc || '',
   color: r.color,
+  colorEtc: r.color_etc || '',
   anyColor: r.any_color,
   place: r.place,
+  lostLat: r.lost_lat ?? null,
+  lostLng: r.lost_lng ?? null,
   lostOn: r.lost_on,
   memo: r.memo,
   status: r.status,
@@ -66,6 +72,18 @@ const toNotif = (r) => ({
 function check({ data, error }) {
   if (error) throw new Error(error.message);
   return data;
+}
+
+// 새로 생긴 칸(기타 직접 입력, 잃어버린 곳 핀)을 넣어 저장해요.
+// 서버에 아직 그 칸이 없으면(업데이트 SQL을 안 돌렸으면) 그 칸만 빼고 다시 저장해요.
+async function insertWithExtras(sb, table, row, extras) {
+  const clean = Object.fromEntries(Object.entries(extras).filter(([, v]) => v !== null && v !== '' && v !== undefined));
+  let res = await sb.from(table).insert({ ...row, ...clean }).select('id').single();
+  if (res.error && Object.keys(clean).length && /column|schema cache/i.test(res.error.message)) {
+    console.warn('서버에 새 칸이 아직 없어요. supabase/update-2026-12-05.sql 을 실행해 주세요.', res.error.message);
+    res = await sb.from(table).insert(row).select('id').single();
+  }
+  return check(res);
 }
 
 export function createSupabaseStore() {
@@ -129,24 +147,23 @@ export function createSupabaseStore() {
     },
     async addItem(d, photo) {
       const photoPath = photo ? await upload('items', photo) : null;
-      const r = check(
-        await sb
-          .from('items')
-          .insert({
-            category: d.category,
-            color: d.color,
-            keeping: d.keeping,
-            box_id: d.boxId,
-            handover: d.handover || null,
-            memo: d.memo || null,
-            photo_path: photoPath,
-            found_on: d.foundOn,
-            found_lat: d.foundLat ?? null,
-            found_lng: d.foundLng ?? null,
-            found_label: d.foundLabel || null,
-          })
-          .select('id')
-          .single(),
+      const r = await insertWithExtras(
+        sb,
+        'items',
+        {
+          category: d.category,
+          color: d.color,
+          keeping: d.keeping,
+          box_id: d.boxId,
+          handover: d.handover || null,
+          memo: d.memo || null,
+          photo_path: photoPath,
+          found_on: d.foundOn,
+          found_lat: d.foundLat ?? null,
+          found_lng: d.foundLng ?? null,
+          found_label: d.foundLabel || null,
+        },
+        { cat_etc: d.catEtc, color_etc: d.colorEtc },
       );
       return r.id;
     },
@@ -156,12 +173,11 @@ export function createSupabaseStore() {
     },
 
     async addLost(d) {
-      const r = check(
-        await sb
-          .from('lost')
-          .insert({ category: d.category, color: d.color, any_color: !!d.anyColor, place: d.place || null, lost_on: d.lostOn || null, memo: d.memo || null })
-          .select('id')
-          .single(),
+      const r = await insertWithExtras(
+        sb,
+        'lost',
+        { category: d.category, color: d.color, any_color: !!d.anyColor, place: d.place || null, lost_on: d.lostOn || null, memo: d.memo || null },
+        { cat_etc: d.catEtc, color_etc: d.colorEtc, lost_lat: d.lostLat, lost_lng: d.lostLng },
       );
       return r.id;
     },

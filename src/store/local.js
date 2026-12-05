@@ -2,7 +2,7 @@
 // 로그인 코드는 아무 숫자나 통과하고, 다른 이메일로 다시 로그인하면 "다른 사람"이 돼요.
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { catById } from '../catalog';
+import { catLabel } from '../catalog';
 import { matches, matchBody, randomId, sortNew } from './common';
 
 const KEY = 'lf-native-demo-v1';
@@ -120,7 +120,7 @@ export function createLocalStore() {
       const c = { id: randomId(), itemId: it.id, claimant: me(), photoUrl: photoOf(photo), status: 'pending', createdAt: Date.now() };
       db.claims.push(c);
       it.pendingClaimAt = Date.now();
-      notice(it.owner, 'claim', it.id, c.id, '수령 확인 요청', `${catById(it.category).label}을(를) 찾아갔다는 사진이 왔어요. 맞는지 확인해 주세요.`);
+      notice(it.owner, 'claim', it.id, c.id, '수령 확인 요청', `${catLabel(it)}을(를) 찾아갔다는 사진이 왔어요. 맞는지 확인해 주세요.`);
       await save();
       return c.id;
     },
@@ -151,7 +151,7 @@ export function createLocalStore() {
         db.claims.filter((x) => x.itemId === it.id && x.status === 'pending').forEach((x) => (x.status = 'rejected'));
         it.status = 'done';
         db.lost.filter((l) => l.owner === c.claimant && l.status === 'open' && matches(l, it)).forEach((l) => (l.status = 'closed'));
-        notice(c.claimant, 'approved', it.id, c.id, '수령 완료', `${catById(it.category).label} 수령이 확인됐어요. 찾으셔서 다행이에요!`);
+        notice(c.claimant, 'approved', it.id, c.id, '수령 완료', `${catLabel(it)} 수령이 확인됐어요. 찾으셔서 다행이에요!`);
       } else {
         c.status = 'rejected';
         if (!db.claims.some((x) => x.itemId === it.id && x.status === 'pending')) it.pendingClaimAt = null;

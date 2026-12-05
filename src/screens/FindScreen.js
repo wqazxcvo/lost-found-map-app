@@ -5,11 +5,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useInsets } from '../lib/insets';
 import { useApp } from '../AppContext';
-import { CATEGORIES, TOP_CATEGORIES, boxById, catById, josa, matchCategory } from '../catalog';
+import { CATEGORIES, boxById, catById, josa, matchCategory } from '../catalog';
 import { PERIODS } from '../util';
 import { KEEPS, filterItems, inBox, mapPins } from '../lib/filter';
 import KakaoMap from '../components/KakaoMap';
 import { Btn, Chip, Empty, IconBtn, Ionicons, ItemRow, MoreLink, Sheet, Wrap } from '../components/ui';
+
+// 검색창 아래 품목 줄: 맨 앞은 '전체'
+const CAT_ROW = [{ id: null, label: '전체', icon: 'apps-outline' }, ...CATEGORIES];
 import { C } from '../theme';
 
 const LIMIT = 5; // 처음에 보여 줄 개수
@@ -24,7 +27,7 @@ export default function FindScreen() {
   const [period, setPeriod] = useState('all');
   const [keep, setKeep] = useState('all');
   const [more, setMore] = useState(false);
-  const [sheet, setSheet] = useState(null); // 'filter' | 'cats'
+  const [sheet, setSheet] = useState(null); // 'filter'
   const [scrollOn, setScrollOn] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const scroller = useRef(null);
@@ -33,7 +36,13 @@ export default function FindScreen() {
   const days = PERIODS.find((p) => p.id === period).days;
   const realCat = cat === '__none' ? null : cat;
   const filtered = useMemo(() => filterItems(data.items, { cat: realCat, days, keep }), [data.items, realCat, days, keep]);
-  const shown = cat === '__none' ? [] : box ? inBox(filtered, box) : filtered;
+  // 목록에 없는 검색어(예: 우산)는 "기타"로 직접 적은 이름에서 찾아봐요
+  const q = text.replace(/\s/g, '');
+  const etcHits = useMemo(
+    () => (cat === '__none' ? filterItems(data.items, { days, keep }).filter((i) => (i.catEtc || '').replace(/\s/g, '').includes(q)) : []),
+    [cat, data.items, days, keep, q],
+  );
+  const shown = cat === '__none' ? etcHits : box ? inBox(filtered, box) : filtered;
   const list = more ? shown : shown.slice(0, LIMIT);
 
   const mapData = useMemo(() => ({ pins: mapPins(filtered, box), fitKey: 'all-' + visits, interactive: true }), [filtered, box, visits]);
@@ -68,11 +77,11 @@ export default function FindScreen() {
     toList();
   };
 
-  const goLost = () => nav.push('lost', { cat });
+  // 목록에 없는 검색어였으면 '기타'로 그 이름을 미리 채워 줘요
+  const goLost = () => nav.push('lost', cat === '__none' ? { cat: 'etc', catEtc: text.trim() } : { cat });
 
   // 지금 걸려 있는 조건들 (눌러서 하나씩 끌 수 있게)
   const active = [
-    realCat && !TOP_CATEGORIES.includes(realCat) && { key: 'cat', label: catById(realCat).label, off: () => setCat(null) },
     box && { key: 'box', label: boxById(box)?.short + ' 보관함', off: () => setBox(null) },
     period !== 'all' && { key: 'period', label: PERIODS.find((p) => p.id === period).label, off: () => setPeriod('all') },
     keep !== 'all' && { key: 'keep', label: keep === 'self' ? '직접 보관' : '보관함', off: () => setKeep('all') },
@@ -84,7 +93,7 @@ export default function FindScreen() {
   else if (realCat || box) title = [box && boxById(box)?.short, realCat && catById(realCat).label].filter(Boolean).join(' · ');
 
   let body;
-  if (cat === '__none') {
+  if (cat === '__none' && !shown.length) {
     body = <Empty title={`'${text.trim()}'${josa(text.trim(), '은', '는').slice(text.trim().length)} 품목 목록에 없어요`} sub="위의 품목에서 비슷한 것을 골라 보세요." />;
   } else if (!shown.length) {
     body = (
@@ -145,7 +154,8 @@ export default function FindScreen() {
           <IconBtn icon="notifications-outline" label="알림" badge={!!unread} onPress={() => nav.tab('me')} />
         </View>
 
-        {/* 검색 + 필터 버튼 */}
+        {/* 검색 + 필터 버튼 + 품목 */}
+        <View style={s.searchCard}>
         <View style={s.search}>
           <Ionicons name="search" size={20} color={C.brand} />
           <TextInput
@@ -163,6 +173,24 @@ export default function FindScreen() {
             {filterCount ? <Text style={s.filterNum}>{filterCount}</Text> : null}
           </Pressable>
         </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={s.catRow}>
+          {CAT_ROW.map((c) => {
+            const on = c.id ? realCat === c.id : !realCat && cat !== '__none';
+            return (
+              <Pressable
+                key={c.id || 'all'}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                onPress={() => (c.id ? pickCat(c.id) : onSearch(''))}
+                style={({ pressed }) => [s.catChip, on && s.catChipOn, pressed && { opacity: 0.7 }]}
+              >
+                <Ionicons name={c.icon} size={17} color={on ? '#fff' : C.ink2} />
+                <Text style={[s.catChipText, on && { color: '#fff' }]}>{c.short || c.label}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+        </View>
 
         {active.length ? (
           <View style={s.activeRow}>
@@ -175,26 +203,6 @@ export default function FindScreen() {
           </View>
         ) : null}
 
-        {/* 분실물 카테고리 */}
-        <View style={s.secHead}>
-          <Text style={s.h2}>분실물 카테고리</Text>
-          <MoreLink label="전체 보기" onPress={() => setSheet('cats')} />
-        </View>
-        <View style={s.tiles}>
-          {TOP_CATEGORIES.map((id) => {
-            const c = catById(id);
-            const on = cat === id;
-            return (
-              <Pressable key={id} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => pickCat(id)} style={({ pressed }) => [s.tile, on && s.tileOn, pressed && { opacity: 0.7 }]}>
-                <Ionicons name={c.icon} size={26} color={on ? C.brand : C.ink} />
-                <Text style={[s.tileText, on && { color: C.brand, fontWeight: '700' }]}>{c.short || c.label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <View style={s.divider} />
-
         {/* 주변 분실물 지도 */}
         <View style={s.secHead}>
           <Text style={s.h2}>주변 분실물 지도</Text>
@@ -202,7 +210,7 @@ export default function FindScreen() {
         </View>
         {/* 지도를 만지는 동안에는 화면 스크롤을 멈춰요 */}
         <View style={s.mapWrap} onTouchStart={() => setScrollOn(false)} onTouchEnd={() => setScrollOn(true)} onTouchCancel={() => setScrollOn(true)}>
-          <KakaoMap data={mapData} onTap={onPin} style={{ flex: 1 }} />
+          <KakaoMap data={mapData} onTap={onPin} locate style={{ flex: 1 }} />
         </View>
 
         {/* 최근 등록된 분실물 */}
@@ -231,6 +239,7 @@ export default function FindScreen() {
               onPress={() => {
                 setPeriod('all');
                 setKeep('all');
+                onSearch('');
               }}
               style={{ flex: 1 }}
             />
@@ -238,6 +247,22 @@ export default function FindScreen() {
           </View>
         }
       >
+        <Text style={s.sheetLabel}>품목</Text>
+        <Wrap>
+          {CAT_ROW.map((c) => (
+            <Chip
+              key={c.id || 'all'}
+              label={c.label}
+              on={c.id ? realCat === c.id : !realCat}
+              onPress={() => {
+                setText('');
+                setCat(c.id);
+                setBox(null);
+                setMore(false);
+              }}
+            />
+          ))}
+        </Wrap>
         <Text style={s.sheetLabel}>등록된 날</Text>
         <Wrap>
           {PERIODS.map((p) => (
@@ -252,32 +277,6 @@ export default function FindScreen() {
         </Wrap>
       </Sheet>
 
-      {/* 전체 품목 */}
-      <Sheet visible={sheet === 'cats'} title="분실물 카테고리" onClose={() => setSheet(null)}>
-        <View style={s.grid}>
-          {[{ id: null, label: '전체', icon: 'apps-outline' }, ...CATEGORIES].map((c) => {
-            const on = realCat === c.id;
-            return (
-              <Pressable
-                key={c.id || 'all'}
-                onPress={() => {
-                  setText('');
-                  setCat(c.id);
-                  setBox(null);
-                  setMore(false);
-                  setSheet(null);
-                }}
-                style={({ pressed }) => [s.gridCell, on && s.tileOn, pressed && { opacity: 0.7 }]}
-              >
-                <Ionicons name={c.icon} size={26} color={on ? C.brand : C.ink} />
-                <Text style={[s.tileText, on && { color: C.brand, fontWeight: '700' }]} numberOfLines={1}>
-                  {c.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </Sheet>
     </View>
   );
 }
@@ -287,7 +286,12 @@ const s = StyleSheet.create({
   logo: { width: 42, height: 42, borderRadius: 13, backgroundColor: C.brand, alignItems: 'center', justifyContent: 'center' },
   h1: { fontSize: 21, fontWeight: '800', color: C.ink },
   sub: { fontSize: 13, color: C.muted, marginTop: 1 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, height: 54, paddingLeft: 16, paddingRight: 6, borderRadius: 18, backgroundColor: '#fff', borderWidth: 1.5, borderColor: C.line },
+  searchCard: { marginHorizontal: 16, borderRadius: 18, backgroundColor: '#fff', borderWidth: 1.5, borderColor: C.line, paddingBottom: 12 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 54, paddingLeft: 16, paddingRight: 6 },
+  catRow: { gap: 8, paddingHorizontal: 12 },
+  catChip: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 36, paddingHorizontal: 12, borderRadius: 18, backgroundColor: C.bg },
+  catChipOn: { backgroundColor: C.brand },
+  catChipText: { fontSize: 14, fontWeight: '600', color: C.ink2 },
   searchInput: { flex: 1, fontSize: 16, color: C.ink, height: '100%' },
   filterBtn: { height: 42, minWidth: 42, paddingHorizontal: 8, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 2 },
   filterBtnOn: { backgroundColor: C.brandWeak },

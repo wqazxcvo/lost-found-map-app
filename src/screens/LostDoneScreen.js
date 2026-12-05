@@ -2,16 +2,17 @@
 
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useApp } from '../AppContext';
-import { catById, colorById, josa } from '../catalog';
+import { catLabel, colorLabel, josa } from '../catalog';
 import { isVisible } from '../store';
 import PushCard from '../components/PushCard';
 import { Bottom, Btn, Header, Ionicons, ItemRow, Section } from '../components/ui';
 import { C } from '../theme';
 
-export default function LostDoneScreen({ category, color, anyColor }) {
+export default function LostDoneScreen({ category, color, anyColor, catEtc, colorEtc }) {
   const { data, nav } = useApp();
   const similar = data.items.filter((i) => isVisible(i) && i.category === category && (anyColor || i.color === color));
-  const what = anyColor ? catById(category).label : `${colorById(color).label} ${catById(category).label}`;
+  const o = { category, color, catEtc, colorEtc };
+  const what = anyColor ? catLabel(o) : `${colorLabel(o)} ${catLabel(o)}`;
 
   return (
     <View style={{ flex: 1 }}>

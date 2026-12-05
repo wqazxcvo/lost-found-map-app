@@ -4,19 +4,22 @@ import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useApp } from '../AppContext';
-import { BOXES, CATEGORIES, COLORS, catById, colorById, isPrivate, placeText } from '../catalog';
+import { BOXES, CATEGORIES, COLORS, catLabel, colorLabel, isPrivate, placeText } from '../catalog';
 import { today } from '../store';
-import { DAY_CHOICES, pleaseChoose } from '../util';
+import { pleaseChoose } from '../util';
 import PhotoField from '../components/PhotoField';
 import LoginCard from '../components/LoginCard';
+import PlacePicker from '../components/PlacePicker';
+import DayPicker from '../components/DayPicker';
 import { Bottom, Btn, Chip, Field, Header, Input, Ionicons, Note, Wrap } from '../components/ui';
 import { C } from '../theme';
 
-const blank = { photo: null, category: null, color: null, day: 0, place: null, placeLabel: '', keeping: 'box', boxId: null, handover: '', memo: '' };
+const blank = () => ({ photo: null, category: null, catEtc: '', color: null, colorEtc: '', day: today(0), place: null, placeLabel: '', keeping: 'box', boxId: null, handover: '', memo: '' });
 
 export default function FoundScreen() {
   const { user, store, nav, modal, toast, refresh } = useApp();
   const [f, setF] = useState(blank);
+  const [scrollOn, setScrollOn] = useState(true);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (patch) => {
@@ -47,12 +50,14 @@ export default function FoundScreen() {
     try {
       const d = {
         category: f.category,
+        catEtc: f.category === 'etc' ? f.catEtc.trim() : '',
         color: f.color,
+        colorEtc: f.color === 'etc' ? f.colorEtc.trim() : '',
         keeping: f.keeping,
         boxId: f.keeping === 'box' ? f.boxId : null,
         handover: f.keeping === 'self' ? f.handover.trim() : '',
         memo: priv ? '' : f.memo.trim(),
-        foundOn: today(f.day),
+        foundOn: f.day || today(0),
         foundLat: f.place?.lat ?? null,
         foundLng: f.place?.lng ?? null,
         foundLabel: f.placeLabel.trim(),
@@ -60,11 +65,11 @@ export default function FoundScreen() {
       await store.addItem(d, priv ? null : f.photo);
       if (d.boxId) AsyncStorage.setItem('lf-last-box', d.boxId);
       await refresh();
-      setF({ ...blank, boxId: d.boxId || f.boxId });
+      setF({ ...blank(), boxId: d.boxId || f.boxId });
       modal({
         icon: 'checkmark',
         title: '등록 완료!',
-        body: `주워 주셔서 고마워요. 이 물건을 찾는 분에게 바로 알려 드릴게요.\n\n${catById(d.category).label} (${colorById(d.color).label}) · ${placeText(d)}`,
+        body: `주워 주셔서 고마워요. 이 물건을 찾는 분에게 바로 알려 드릴게요.\n\n${catLabel(d)} (${colorLabel(d)}) · ${placeText(d)}`,
         actions: [{ label: '확인', primary: true, onPress: () => nav.tab('find') }],
       });
     } catch (e) {
@@ -89,7 +94,7 @@ export default function FoundScreen() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Header title="습득물 등록" onBack={nav.back} />
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: 4, paddingHorizontal: 16, paddingBottom: 24 }}>
+      <ScrollView scrollEnabled={scrollOn} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: 4, paddingHorizontal: 16, paddingBottom: 24 }}>
         <Text style={s.sub}>보관함에 맡긴 뒤 30초면 끝나요.</Text>
 
         {!priv ? (
@@ -109,6 +114,9 @@ export default function FoundScreen() {
               <Chip key={c.id} label={c.label} on={f.category === c.id} onPress={() => set({ category: c.id })} />
             ))}
           </Wrap>
+          {f.category === 'etc' ? (
+            <Input value={f.catEtc} onChangeText={(catEtc) => set({ catEtc })} maxLength={20} placeholder="어떤 물건인가요? 예: 우산, 안경" style={{ marginTop: 10 }} autoFocus />
+          ) : null}
         </Field>
 
         <Field title="색상">
@@ -117,31 +125,17 @@ export default function FoundScreen() {
               <Chip key={c.id} label={c.label} dot={c.id} on={f.color === c.id} onPress={() => set({ color: c.id })} />
             ))}
           </Wrap>
+          {f.color === 'etc' ? (
+            <Input value={f.colorEtc} onChangeText={(colorEtc) => set({ colorEtc })} maxLength={12} placeholder="어떤 색인가요? 예: 하늘색, 분홍" style={{ marginTop: 10 }} autoFocus />
+          ) : null}
         </Field>
 
         <Field title="언제 주웠나요">
-          <Wrap>
-            {DAY_CHOICES.map((d) => (
-              <Chip key={d.id} label={d.label} on={f.day === d.id} onPress={() => set({ day: d.id })} />
-            ))}
-          </Wrap>
+          <DayPicker value={f.day} onChange={(day) => set({ day })} />
         </Field>
 
         <Field title="어디서 주웠나요" optional>
-          <Pressable
-            style={s.placeBtn}
-            onPress={() => nav.push('pickPlace', { initial: f.place, onPick: (place) => set({ place }) })}
-          >
-            <Ionicons name={f.place ? 'location' : 'location-outline'} size={20} color={f.place ? C.danger : C.brand} />
-            <Text style={[s.placeText, f.place && { color: C.ink }]}>{f.place ? '지도에 표시했어요 (다시 고르기)' : '지도에서 주운 곳 고르기'}</Text>
-            {f.place ? (
-              <Pressable hitSlop={10} onPress={() => set({ place: null })}>
-                <Ionicons name="close-circle" size={20} color={C.muted} />
-              </Pressable>
-            ) : (
-              <Ionicons name="chevron-forward" size={18} color={C.muted} />
-            )}
-          </Pressable>
+          <PlacePicker what="주운 곳" value={f.place} onChange={(place) => set({ place })} onLock={(on) => setScrollOn(!on)} />
           <Input value={f.placeLabel} onChangeText={(placeLabel) => set({ placeLabel })} maxLength={40} placeholder="예: 오석관 2층 열람실 창가" style={{ marginTop: 8 }} />
         </Field>
 
