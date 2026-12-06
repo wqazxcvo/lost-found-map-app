@@ -11,9 +11,25 @@ import DayPicker from '../components/DayPicker';
 import { Bottom, Btn, Field, Header, Input, Select, Note } from '../components/ui';
 import { C } from '../theme';
 
-export default function LostScreen({ cat, catEtc = '' }) {
-  const { user, store, nav, toast, refresh } = useApp();
-  const [f, setF] = useState({ category: cat && cat !== '__none' ? cat : null, catEtc, color: null, colorEtc: '', anyColor: false, pin: null, place: '', day: null, memo: '' });
+// id 가 있으면 이미 등록한 물건을 고치는 화면이에요 (수정 · 삭제)
+export default function LostScreen({ cat, catEtc = '', id }) {
+  const { user, data, store, nav, toast, refresh, modal } = useApp();
+  const editing = id ? data.myLost.find((l) => l.id === id) : null;
+  const [f, setF] = useState(() =>
+    editing
+      ? {
+          category: editing.category,
+          catEtc: editing.catEtc || '',
+          color: editing.anyColor && editing.color === 'etc' && !editing.colorEtc ? null : editing.color,
+          colorEtc: editing.colorEtc || '',
+          anyColor: !!editing.anyColor,
+          pin: editing.lostLat != null ? { lat: editing.lostLat, lng: editing.lostLng } : null,
+          place: editing.place || '',
+          day: editing.lostOn || null,
+          memo: editing.memo || '',
+        }
+      : { category: cat && cat !== '__none' ? cat : null, catEtc, color: null, colorEtc: '', anyColor: false, pin: null, place: '', day: null, memo: '' },
+  );
   const [scrollOn, setScrollOn] = useState(true);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -50,6 +66,13 @@ export default function LostScreen({ cat, catEtc = '' }) {
         lostOn: f.day,
         memo: f.memo.trim(),
       };
+      if (id) {
+        await store.updateLost(id, d);
+        await refresh();
+        toast('고쳤어요');
+        nav.back();
+        return;
+      }
       await store.addLost(d);
       await refresh();
       nav.replace('lostDone', { category: d.category, color: d.color, anyColor: d.anyColor, catEtc: d.catEtc, colorEtc: d.colorEtc });
@@ -60,9 +83,45 @@ export default function LostScreen({ cat, catEtc = '' }) {
     }
   };
 
+  const del = () =>
+    modal({
+      icon: 'trash-outline',
+      iconColor: C.danger,
+      iconBg: C.dangerWeak,
+      title: '이 등록을 삭제할까요?',
+      body: '삭제하면 이 물건에 대한 알림을 더 받지 않고, 되돌릴 수 없어요.',
+      actions: [
+        { label: '취소' },
+        {
+          label: '삭제',
+          primary: true,
+          onPress: async () => {
+            try {
+              await store.deleteLost(id);
+              await refresh();
+              toast('삭제했어요');
+              nav.back();
+            } catch (e) {
+              toast(e.message || '삭제하지 못했어요');
+            }
+          },
+        },
+      ],
+    });
+
+  if (id && !editing)
+    return (
+      <View style={{ flex: 1 }}>
+        <Header title="찾고 있는 물건" onBack={nav.back} />
+        <View style={{ padding: 16 }}>
+          <Note text="삭제되었거나 없는 등록이에요." />
+        </View>
+      </View>
+    );
+
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Header title="분실물 등록" onBack={nav.back} />
+      <Header title={id ? '찾고 있는 물건 고치기' : '분실물 등록'} onBack={nav.back} />
       <ScrollView scrollEnabled={scrollOn} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}>
         <Text style={s.sub}>품목과 색상이 같은 물건이 들어오면 바로 알려 드려요.</Text>
         <Field title="품목">
@@ -105,7 +164,14 @@ export default function LostScreen({ cat, catEtc = '' }) {
       </ScrollView>
       <Bottom>
         {err ? <Text style={s.err}>{err}</Text> : null}
-        <Btn icon="notifications-outline" label="알림 받기" onPress={submit} loading={busy} off={missing.length > 0} />
+        {id ? (
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Btn kind="danger" icon="trash-outline" label="삭제" onPress={del} style={{ paddingHorizontal: 18 }} />
+            <Btn icon="checkmark" label="저장" onPress={submit} loading={busy} off={missing.length > 0} style={{ flex: 1 }} />
+          </View>
+        ) : (
+          <Btn icon="notifications-outline" label="알림 받기" onPress={submit} loading={busy} off={missing.length > 0} />
+        )}
       </Bottom>
     </KeyboardAvoidingView>
   );

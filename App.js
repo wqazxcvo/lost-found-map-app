@@ -29,6 +29,8 @@ import MapScreen from './src/screens/MapScreen';
 import PhotoEditScreen from './src/screens/PhotoEditScreen';
 import ChatScreen from './src/screens/ChatScreen';
 import ChatsScreen from './src/screens/ChatsScreen';
+import NoticesScreen from './src/screens/NoticesScreen';
+import AllItemsScreen from './src/screens/AllItemsScreen';
 
 const SCREENS = {
   item: ItemScreen,
@@ -43,6 +45,8 @@ const SCREENS = {
   photoEdit: PhotoEditScreen,
   chat: ChatScreen,
   chats: ChatsScreen,
+  notices: NoticesScreen,
+  all: AllItemsScreen,
 };
 
 const TABS = [
@@ -220,9 +224,10 @@ function Main() {
   }, [refresh, openFromNotice]);
 
   const unreadChats = data.convs.filter((c) => c.unread).length;
-  const unread = data.notifs.filter((n) => !n.read).length + data.toReview.length + unreadChats;
+  const unreadNotices = data.notifs.filter((n) => !n.read).length + data.toReview.length; // 홈의 종 버튼 점
+  const unread = unreadNotices + unreadChats;
 
-  const ctx = { store, user, data, loaded, refresh, nav, toast, modal, requireLogin, push, enablePush, unread, unreadChats, tab, top: stack[stack.length - 1] };
+  const ctx = { store, user, data, loaded, refresh, nav, toast, modal, requireLogin, push, enablePush, unread, unreadNotices, unreadChats, tab, top: stack[stack.length - 1] };
 
   const top = stack[stack.length - 1];
   const Top = top && SCREENS[top.name];

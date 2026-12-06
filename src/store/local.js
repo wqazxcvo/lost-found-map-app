@@ -47,6 +47,8 @@ export function createLocalStore() {
       unread: !!c.lastText && c.lastSender !== me() && c.lastAt > readAt,
       blocked: !!c.blockedBy,
       blockedByMe: c.blockedBy === me(),
+      leftByMe: !!(role === 'finder' ? c.finderLeftAt : c.askerLeftAt),
+      otherLeft: !!(role === 'finder' ? c.askerLeftAt : c.finderLeftAt),
       createdAt: c.createdAt,
     };
   }
@@ -142,6 +144,17 @@ export function createLocalStore() {
       await load();
       return db.lost.filter((l) => l.owner === me()).sort(sortNew);
     },
+    async updateLost(id, d) {
+      await load();
+      const l = db.lost.find((x) => x.id === id && x.owner === me());
+      if (l) Object.assign(l, d);
+      await save();
+    },
+    async deleteLost(id) {
+      await load();
+      db.lost = db.lost.filter((x) => !(x.id === id && x.owner === me()));
+      await save();
+    },
     async setLostFound(id, found) {
       await load();
       const l = db.lost.find((x) => x.id === id);
@@ -232,8 +245,12 @@ export function createLocalStore() {
       if (!it) throw new Error('삭제되었거나 없는 물건이에요');
       if (it.owner === me()) throw new Error('내가 올린 물건이에요');
       const old = db.convs.find((c) => c.itemId === itemId && c.asker === me());
-      if (old) return old.id;
+      if (old && !old.askerLeftAt) return old.id;
       if (it.status !== 'open') throw new Error('이미 정리된 물건이에요');
+      if (old) {
+        db.convs = db.convs.filter((c) => c.id !== old.id);
+        db.msgs = db.msgs.filter((m) => m.convId !== old.id);
+      }
       const now = Date.now();
       const c = {
         id: randomId(),
@@ -257,6 +274,7 @@ export function createLocalStore() {
       return db.convs
         .filter((c) => me() && (c.finder === me() || c.asker === me()))
         .map(toConv)
+        .filter((c) => !c.leftByMe)
         .sort((a, b) => b.lastAt - a.lastAt);
     },
     async fetchConversation(id) {
@@ -274,6 +292,7 @@ export function createLocalStore() {
       const c = db.convs.find((x) => x.id === convId && (x.finder === me() || x.asker === me()));
       if (!c) throw new Error('대화를 찾을 수 없어요');
       if (c.blockedBy) throw new Error('차단된 대화라 메시지를 보낼 수 없어요');
+      if (c.finderLeftAt || c.askerLeftAt) throw new Error('나간 대화라 메시지를 보낼 수 없어요');
       const it = db.items.find((i) => i.id === c.itemId);
       if (!it || isDone(it)) throw new Error('물건을 찾아가서 대화가 끝났어요');
       const body = (text || '').trim();
@@ -297,6 +316,18 @@ export function createLocalStore() {
       await load();
       const c = db.convs.find((x) => x.id === convId);
       if (c && !c.blockedBy) c.blockedBy = me();
+      await save();
+    },
+    async leaveConversation(convId) {
+      await load();
+      const c = db.convs.find((x) => x.id === convId && (x.finder === me() || x.asker === me()));
+      if (!c) throw new Error('대화를 찾을 수 없어요');
+      if (c.finder === me()) c.finderLeftAt = c.finderLeftAt || Date.now();
+      else c.askerLeftAt = c.askerLeftAt || Date.now();
+      if (c.finderLeftAt && c.askerLeftAt) {
+        db.convs = db.convs.filter((x) => x.id !== convId);
+        db.msgs = db.msgs.filter((m) => m.convId !== convId);
+      }
       await save();
     },
     subscribeConversation(convId, cb) {

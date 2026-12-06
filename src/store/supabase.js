@@ -83,6 +83,8 @@ const toConv = (r, me) => {
     unread: !!r.last_text && r.last_sender !== me && ms(r.last_at) > readAt,
     blocked: !!r.blocked_by,
     blockedByMe: r.blocked_by === me,
+    leftByMe: !!(role === 'finder' ? r.finder_left_at : r.asker_left_at),
+    otherLeft: !!(role === 'finder' ? r.asker_left_at : r.finder_left_at),
     createdAt: ms(r.created_at),
   };
 };
@@ -222,6 +224,28 @@ export function createSupabaseStore() {
       if (!me()) return [];
       return check(await sb.from('lost').select('*').eq('owner', me()).order('created_at', { ascending: false })).map(toLost);
     },
+    async updateLost(id, d) {
+      check(
+        await sb
+          .from('lost')
+          .update({
+            category: d.category,
+            cat_etc: d.catEtc || null,
+            color: d.color,
+            color_etc: d.colorEtc || null,
+            any_color: !!d.anyColor,
+            place: d.place || null,
+            lost_lat: d.lostLat ?? null,
+            lost_lng: d.lostLng ?? null,
+            lost_on: d.lostOn || null,
+            memo: d.memo || null,
+          })
+          .eq('id', id),
+      );
+    },
+    async deleteLost(id) {
+      check(await sb.from('lost').delete().eq('id', id));
+    },
     // 찾았어요 스위치: 켜면 알림을 끄고(closed), 끄면 다시 알림을 받아요(open)
     async setLostFound(id, found) {
       check(
@@ -288,7 +312,7 @@ export function createSupabaseStore() {
     async fetchConversations() {
       if (!me()) return [];
       const rows = check(await sb.from('conversations').select('*, items(*)').order('last_at', { ascending: false }).limit(200));
-      return rows.map((r) => toConv(r, me()));
+      return rows.map((r) => toConv(r, me())).filter((c) => !c.leftByMe);
     },
     async fetchConversation(id) {
       const r = check(await sb.from('conversations').select('*, items(*)').eq('id', id).maybeSingle());
@@ -313,6 +337,10 @@ export function createSupabaseStore() {
     },
     async blockConversation(convId, reason) {
       check(await sb.rpc('block_conversation', { p_conv: convId, p_reason: reason || null }));
+    },
+    // 대화 나가기: 내 목록에서 사라지고, 상대는 더 보낼 수 없어요 (둘 다 나가면 완전히 지워져요)
+    async leaveConversation(convId) {
+      check(await sb.rpc('leave_conversation', { p_conv: convId }));
     },
     // 이 대화에 새 메시지가 오면 cb를 불러요 (실시간)
     subscribeConversation(convId, cb) {

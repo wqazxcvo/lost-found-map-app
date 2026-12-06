@@ -18,7 +18,7 @@ import { C } from '../theme';
 const LIMIT = 5; // 처음에 보여 줄 개수
 
 export default function FindScreen() {
-  const { data, nav, refresh, unread, tab } = useApp();
+  const { data, nav, refresh, unreadNotices, tab } = useApp();
   const insets = useInsets();
   const [visits, setVisits] = useState(0);
   const [text, setText] = useState('');
@@ -155,7 +155,7 @@ export default function FindScreen() {
             <Text style={s.h1}>분실물 지도</Text>
             <Text style={s.sub}>잃어버린 물건을 찾아보세요</Text>
           </View>
-          <IconBtn icon="notifications-outline" label="알림" badge={!!unread} onPress={() => nav.tab('me')} />
+          <IconBtn icon="notifications-outline" label="알림" badge={!!unreadNotices} onPress={() => nav.push('notices')} />
         </View>
 
         {/* 검색 + 필터 버튼 + 품목 */}
@@ -224,7 +224,12 @@ export default function FindScreen() {
               {title}
               {openItems.length ? <Text style={{ color: C.brand }}> {openItems.length}</Text> : null}
             </Text>
-            {shown.length > LIMIT ? <MoreLink label={more ? '접기' : '더 보기'} onPress={() => setMore((m) => !m)} /> : null}
+            {/* 품목만 고른 상태면 "전체 보기" 화면으로, 보관함·검색으로 거른 상태면 그 자리에서 펼쳐요 */}
+            {cat !== '__none' && !box && shown.length ? (
+              <MoreLink label="전체 보기" onPress={() => nav.push('all', { cat: realCat })} />
+            ) : shown.length > LIMIT ? (
+              <MoreLink label={more ? '접기' : '더 보기'} onPress={() => setMore((m) => !m)} />
+            ) : null}
           </View>
           <View style={{ paddingHorizontal: 16 }}>{body}</View>
         </View>

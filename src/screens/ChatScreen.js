@@ -8,7 +8,7 @@ import { catLabel, colorLabel, placeShort } from '../catalog';
 import { isDone } from '../store/common';
 import { pickPhoto } from '../lib/photo';
 import { useInsets } from '../lib/insets';
-import { otherName } from '../components/ConvRow';
+import { confirmLeave, otherName } from '../components/ConvRow';
 import { Empty, Header, IconBtn, Ionicons, Tag, Thumb } from '../components/ui';
 import { C } from '../theme';
 
@@ -75,7 +75,7 @@ export default function ChatScreen({ id }) {
 
   const it = conv.item;
   const closed = !it || isDone(it);
-  const locked = closed || conv.blocked;
+  const locked = closed || conv.blocked || conv.otherLeft;
 
   const send = async () => {
     const body = text.trim();
@@ -126,6 +126,17 @@ export default function ChatScreen({ id }) {
       toast(e.message || '처리하지 못했어요');
     }
   };
+  const leave = () =>
+    confirmLeave(modal, async () => {
+      try {
+        await store.leaveConversation(id);
+        toast('대화에서 나갔어요');
+        await refresh();
+        nav.back();
+      } catch (e) {
+        toast(e.message || '나가지 못했어요');
+      }
+    });
   const menu = () =>
     modal({
       icon: 'shield-outline',
@@ -136,6 +147,7 @@ export default function ChatScreen({ id }) {
         { label: '불쾌한 메시지 신고하고 차단', onPress: block('불쾌한 메시지') },
         { label: '개인정보를 요구해요 · 신고하고 차단', onPress: block('개인정보 요구') },
         { label: '그냥 차단만 하기', onPress: block(null) },
+        { label: '대화 나가기', onPress: () => setTimeout(leave, 250) },
         { label: '취소', danger: true },
       ],
     });
@@ -206,13 +218,15 @@ export default function ChatScreen({ id }) {
 
       {locked ? (
         <View style={[s.locked, { paddingBottom: Math.max(insets.bottom, 10) + 6 }]}>
-          <Ionicons name={conv.blocked ? 'ban-outline' : 'checkmark-circle-outline'} size={18} color={C.muted} />
+          <Ionicons name={conv.blocked ? 'ban-outline' : conv.otherLeft ? 'exit-outline' : 'checkmark-circle-outline'} size={18} color={C.muted} />
           <Text style={s.lockedT}>
-            {conv.blocked
-              ? conv.blockedByMe
-                ? '내가 차단한 대화예요. 기록만 볼 수 있어요.'
-                : '상대가 대화를 끝냈어요. 기록만 볼 수 있어요.'
-              : '물건을 찾아가서 대화가 끝났어요. 기록은 남아 있어요.'}
+            {conv.otherLeft && !conv.blocked
+              ? '상대가 대화를 나갔어요. 기록만 볼 수 있어요.'
+              : conv.blocked
+                ? conv.blockedByMe
+                  ? '내가 차단한 대화예요. 기록만 볼 수 있어요.'
+                  : '상대가 대화를 끝냈어요. 기록만 볼 수 있어요.'
+                : '물건을 찾아가서 대화가 끝났어요. 기록은 남아 있어요.'}
           </Text>
         </View>
       ) : (

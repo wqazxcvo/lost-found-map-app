@@ -10,7 +10,7 @@ import { timeAgo } from '../util';
 import { currentPushToken } from '../lib/push';
 import LoginCard from '../components/LoginCard';
 import PushCard from '../components/PushCard';
-import ConvRow from '../components/ConvRow';
+import ConvRow, { confirmLeave } from '../components/ConvRow';
 import { Btn, ColorDot, IconBtn, Ionicons, ItemRow, Section, Tag } from '../components/ui';
 import { C, R, shadow } from '../theme';
 
@@ -88,6 +88,13 @@ export default function MeScreen() {
       ],
     });
 
+  // 대화를 꾹 누르면 나가기
+  const leaveChat = (c) =>
+    confirmLeave(
+      modal,
+      act(() => store.leaveConversation(c.id), '대화에서 나갔어요'),
+    );
+
   // 회원 탈퇴: 한 번 설명하고, 한 번 더 물어본 뒤 지워요
   const withdraw = () =>
     modal({
@@ -155,7 +162,12 @@ export default function MeScreen() {
 
       <Section title="대화" count={data.convs.filter((c) => c.unread).length || undefined}>
         {data.convs.length ? (
-          data.convs.map((c) => <ConvRow key={c.id} conv={c} onPress={() => nav.push('chat', { id: c.id })} />)
+          <>
+            {data.convs.map((c) => (
+              <ConvRow key={c.id} conv={c} onPress={() => nav.push('chat', { id: c.id })} onLongPress={() => leaveChat(c)} />
+            ))}
+            <Text style={s.hint}>대화를 꾹 누르면 나갈 수 있어요</Text>
+          </>
         ) : (
           <Text style={s.none}>아직 대화가 없어요. 물건 글에서 "메시지"를 눌러 시작할 수 있어요.</Text>
         )}
@@ -184,7 +196,7 @@ export default function MeScreen() {
       <Section title="찾고 있는 물건">
         {lost.length ? (
           lost.map((l) => (
-            <View key={l.id} style={[s.card, isFound(l) && s.found]}>
+            <Pressable key={l.id} onPress={() => nav.push('lost', { id: l.id })} style={({ pressed }) => [s.card, isFound(l) && s.found, pressed && { opacity: 0.8 }]}>
               <View style={s.ico}>
                 <Ionicons name={isFound(l) ? 'checkmark-circle-outline' : 'notifications-outline'} size={21} color={C.brand} />
               </View>
@@ -207,7 +219,7 @@ export default function MeScreen() {
                 <Switch value={isFound(l)} onValueChange={(v) => toggleFound(l, v)} trackColor={{ true: C.brand }} thumbColor="#fff" />
                 <Text style={[s.toggleT, isFound(l) && { color: C.brand }]}>찾았어요</Text>
               </View>
-            </View>
+            </Pressable>
           ))
         ) : (
           <Text style={s.none}>등록한 물건이 없어요.</Text>
@@ -264,6 +276,7 @@ const s = StyleSheet.create({
   b: { fontSize: 13.5, color: C.ink2, marginTop: 1 },
   when: { fontSize: 12, color: C.muted, marginTop: 2 },
   found: { opacity: 0.6 },
+  hint: { fontSize: 12, color: C.muted, textAlign: 'center', marginTop: 2 },
   toggle: { alignItems: 'center', gap: 2 },
   toggleT: { fontSize: 11.5, fontWeight: '600', color: C.muted },
   withdraw: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 12, marginTop: 4 },
