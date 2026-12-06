@@ -222,8 +222,14 @@ export function createSupabaseStore() {
       if (!me()) return [];
       return check(await sb.from('lost').select('*').eq('owner', me()).order('created_at', { ascending: false })).map(toLost);
     },
-    async closeLost(id) {
-      check(await sb.from('lost').update({ status: 'closed' }).eq('id', id));
+    // 찾았어요 스위치: 켜면 알림을 끄고(closed), 끄면 다시 알림을 받아요(open)
+    async setLostFound(id, found) {
+      check(
+        await sb
+          .from('lost')
+          .update({ status: found ? 'closed' : 'open' })
+          .eq('id', id),
+      );
     },
 
     async createClaim(item, photo) {

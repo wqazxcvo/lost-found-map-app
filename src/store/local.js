@@ -142,10 +142,10 @@ export function createLocalStore() {
       await load();
       return db.lost.filter((l) => l.owner === me()).sort(sortNew);
     },
-    async closeLost(id) {
+    async setLostFound(id, found) {
       await load();
       const l = db.lost.find((x) => x.id === id);
-      if (l) l.status = 'closed';
+      if (l) l.status = found ? 'closed' : 'open';
       await save();
     },
 

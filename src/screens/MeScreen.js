@@ -1,7 +1,7 @@
 // 내 물건: 확인 요청, 알림, 찾고 있는 물건, 내가 올린 물건, 계정
 
 import { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useInsets } from '../lib/insets';
 import { useApp } from '../AppContext';
 import { catLabel, colorLabel } from '../catalog';
@@ -20,6 +20,7 @@ export default function MeScreen() {
   const { user, data, store, nav, refresh, toast, modal } = useApp();
   const insets = useInsets();
   const [refreshing, setRefreshing] = useState(false);
+  const [foundNow, setFoundNow] = useState({}); // 스위치를 누른 즉시 바뀌어 보이게 (서버 응답 전)
 
   if (!user)
     return (
@@ -30,7 +31,24 @@ export default function MeScreen() {
       </View>
     );
 
-  const lost = data.myLost.filter((l) => l.status === 'open');
+  // 찾고 있는 물건: 아직 못 찾은 것을 위에, "찾았어요"를 켠 것은 아래에 흐리게 (기록은 남겨요)
+  const isFound = (l) => (l.id in foundNow ? foundNow[l.id] : l.status === 'closed');
+  const lost = [...data.myLost.filter((l) => !isFound(l)), ...data.myLost.filter(isFound)];
+  const toggleFound = async (l, found) => {
+    setFoundNow((m) => ({ ...m, [l.id]: found }));
+    try {
+      await store.setLostFound(l.id, found);
+      toast(found ? '찾으셨다니 다행이에요! 알림을 껐어요.' : '다시 알림을 받을게요');
+      await refresh();
+    } catch (e) {
+      toast(e.message || '바꾸지 못했어요');
+    }
+    setFoundNow((m) => {
+      const n = { ...m };
+      delete n[l.id];
+      return n;
+    });
+  };
   const act = (fn, msg) => async () => {
     try {
       await fn();
@@ -166,9 +184,9 @@ export default function MeScreen() {
       <Section title="찾고 있는 물건">
         {lost.length ? (
           lost.map((l) => (
-            <View key={l.id} style={s.card}>
+            <View key={l.id} style={[s.card, isFound(l) && s.found]}>
               <View style={s.ico}>
-                <Ionicons name="notifications-outline" size={21} color={C.brand} />
+                <Ionicons name={isFound(l) ? 'checkmark-circle-outline' : 'notifications-outline'} size={21} color={C.brand} />
               </View>
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
@@ -182,14 +200,17 @@ export default function MeScreen() {
                     </>
                   )}
                 </View>
-                <Text style={s.b}>{l.place || (l.lostLat ? '지도에 표시한 곳' : '알림 받는 중')}</Text>
+                <Text style={s.b}>{isFound(l) ? '찾음 · 알림 꺼짐' : l.place || (l.lostLat ? '지도에 표시한 곳' : '알림 받는 중')}</Text>
                 <Text style={s.when}>{timeAgo(l.createdAt)} 등록</Text>
               </View>
-              <Btn small kind="ghost" label="찾았어요" onPress={act(() => store.closeLost(l.id), '찾으셨다니 다행이에요! 알림을 껐어요.')} />
+              <View style={s.toggle}>
+                <Switch value={isFound(l)} onValueChange={(v) => toggleFound(l, v)} trackColor={{ true: C.brand }} thumbColor="#fff" />
+                <Text style={[s.toggleT, isFound(l) && { color: C.brand }]}>찾았어요</Text>
+              </View>
             </View>
           ))
         ) : (
-          <Text style={s.none}>알림 받는 물건이 없어요.</Text>
+          <Text style={s.none}>등록한 물건이 없어요.</Text>
         )}
         <Btn kind="soft" icon="add" label="새로 알림 받기" onPress={() => nav.push('lost', {})} style={{ marginTop: 4 }} />
       </Section>
@@ -242,6 +263,9 @@ const s = StyleSheet.create({
   t: { fontSize: 15, fontWeight: '700', color: C.ink },
   b: { fontSize: 13.5, color: C.ink2, marginTop: 1 },
   when: { fontSize: 12, color: C.muted, marginTop: 2 },
+  found: { opacity: 0.6 },
+  toggle: { alignItems: 'center', gap: 2 },
+  toggleT: { fontSize: 11.5, fontWeight: '600', color: C.muted },
   withdraw: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 12, marginTop: 4 },
   withdrawT: { fontSize: 13, color: C.muted, textDecorationLine: 'underline' },
   none: { fontSize: 14, color: C.muted, paddingVertical: 10, textAlign: 'center' },
