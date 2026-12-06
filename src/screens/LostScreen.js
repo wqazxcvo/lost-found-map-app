@@ -69,7 +69,7 @@ export default function LostScreen({ cat, catEtc = '', id }) {
       if (id) {
         await store.updateLost(id, d);
         await refresh();
-        toast('고쳤어요');
+        toast('수정되었어요');
         nav.back();
         return;
       }
