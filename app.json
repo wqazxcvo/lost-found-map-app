@@ -4,7 +4,7 @@
     "slug": "lost-found-map",
     "scheme": "lostfoundmap",
     "owner": "qazxcv19",
-    "version": "1.0.7",
+    "version": "1.0.11",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -15,7 +15,7 @@
     },
     "android": {
       "package": "com.dohyewon.lostfoundmap",
-      "versionCode": 8,
+      "versionCode": 12,
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#6a4ce0",

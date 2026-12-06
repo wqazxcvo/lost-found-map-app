@@ -39,3 +39,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# 내 맥에서 만든 앱 파일 (용량이 커서 git에 넣지 않아요)
+*.apk

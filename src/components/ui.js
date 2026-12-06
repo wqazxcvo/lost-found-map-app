@@ -1,6 +1,7 @@
 // 여러 화면에서 같이 쓰는 작은 부품들 (버튼, 칩, 머리말, 빈 화면 등)
 
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Dimensions, Image, Modal, Platform, StatusBar, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useInsets } from '../lib/insets';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { C, R, shadow } from '../theme';
@@ -39,11 +40,11 @@ export function IconBtn({ icon, onPress, label, color = C.ink, badge, size = 24 
   );
 }
 
-export function Chip({ label, on, onPress, dot, small, icon }) {
+export function Chip({ label, on, onPress, dot, small, icon, iconSet: Icon = Ionicons }) {
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: !!on }} onPress={onPress} style={[S.chip, small && S.chipSmall, on && S.chipOn]}>
       {dot !== undefined ? <ColorDot id={dot} /> : null}
-      {icon ? <Ionicons name={icon} size={small ? 15 : 17} color={on ? '#fff' : C.brand} /> : null}
+      {icon ? <Icon name={icon} size={small ? 15 : 17} color={on ? '#fff' : C.brand} /> : null}
       <Text style={[S.chipText, small && { fontSize: 13 }, on && S.chipTextOn]}>{label}</Text>
     </Pressable>
   );
@@ -190,10 +191,13 @@ export function Bottom({ children, style }) {
 // 아래에서 올라오는 선택 창 (필터, 전체 품목 등)
 export function Sheet({ visible, title, onClose, children, footer }) {
   const insets = useInsets();
+  // 창이 아래 버튼 바 뒤까지 그려지는 폰에서는 버튼 바 높이만큼 띄워요
+  const navBar = Platform.OS === 'android' ? Math.max(0, Dimensions.get('screen').height - Dimensions.get('window').height - (StatusBar.currentHeight || 0)) : 0;
+  const bottom = Math.max(insets.bottom, navBar, 12);
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <Pressable style={S.sheetDim} onPress={onClose}>
-        <Pressable style={[S.sheet, { paddingBottom: Math.max(insets.bottom, 12) + 8 }]} onPress={() => {}}>
+        <Pressable style={[S.sheet, { paddingBottom: bottom + 8 }]} onPress={() => {}}>
           <View style={S.sheetGrip} />
           <View style={S.sheetHead}>
             <Text style={S.sheetTitle}>{title}</Text>
@@ -206,6 +210,44 @@ export function Sheet({ visible, title, onClose, children, footer }) {
         </Pressable>
       </Pressable>
     </Modal>
+  );
+}
+
+// 누르면 아래에서 목록이 올라와서 하나 고르는 칸 (품목, 색상 등)
+// options: [{ id, label, icon? }], dot: true면 왼쪽에 색 점을 그려요
+export function Select({ title, placeholder, options, value, onChange, dot }) {
+  const [open, setOpen] = useState(false);
+  const cur = options.find((o) => o.id === value);
+  const lead = (o, on) => (dot ? <ColorDot id={o.id} size={18} /> : o.icon ? <Ionicons name={o.icon} size={20} color={on ? C.brand : C.ink2} /> : null);
+  return (
+    <>
+      <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={({ pressed }) => [S.select, pressed && { opacity: 0.8 }]}>
+        {cur ? lead(cur) : null}
+        <Text style={[S.selectText, !cur && { color: C.muted, fontWeight: '500' }]}>{cur ? cur.label : placeholder}</Text>
+        <Ionicons name="chevron-down" size={18} color={C.muted} />
+      </Pressable>
+      <Sheet visible={open} title={title} onClose={() => setOpen(false)}>
+        <View style={S.optionGrid}>
+          {options.map((o) => {
+            const on = o.id === value;
+            return (
+              <Pressable
+                key={o.id}
+                onPress={() => {
+                  onChange(o.id);
+                  setOpen(false);
+                }}
+                style={({ pressed }) => [S.option, on && S.optionOn, pressed && { opacity: 0.7 }]}
+              >
+                {lead(o, on)}
+                <Text style={[S.optionText, on && { color: C.brandInk, fontWeight: '700' }]}>{o.label}</Text>
+                {on ? <Ionicons name="checkmark" size={20} color={C.brand} /> : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      </Sheet>
+    </>
   );
 }
 
@@ -253,6 +295,22 @@ export const S = StyleSheet.create({
   fieldTitle: { fontSize: 15, fontWeight: '700', color: C.ink, marginBottom: 10 },
   optional: { fontSize: 13, fontWeight: '500', color: C.muted },
   input: { backgroundColor: C.card, borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15.5, color: C.ink },
+  select: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    height: 50,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: C.card,
+    borderWidth: 1,
+    borderColor: C.line,
+  },
+  selectText: { flex: 1, fontSize: 15.5, fontWeight: '600', color: C.ink },
+  optionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 4 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 10, width: '48.5%', height: 54, paddingHorizontal: 12, borderRadius: 12, backgroundColor: C.bg },
+  optionOn: { backgroundColor: C.brandWeak },
+  optionText: { flex: 1, fontSize: 15.5, color: C.ink },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   hscroll: { gap: 8, paddingHorizontal: 16 },
   tag: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 8, alignSelf: 'center' },

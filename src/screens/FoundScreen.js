@@ -11,10 +11,23 @@ import PhotoField from '../components/PhotoField';
 import LoginCard from '../components/LoginCard';
 import PlacePicker from '../components/PlacePicker';
 import DayPicker from '../components/DayPicker';
-import { Bottom, Btn, Chip, Field, Header, Input, Ionicons, Note, Wrap } from '../components/ui';
+import { Bottom, Btn, Field, Header, Input, Select, Ionicons, Note } from '../components/ui';
 import { C } from '../theme';
 
-const blank = () => ({ photo: null, category: null, catEtc: '', color: null, colorEtc: '', day: today(0), place: null, placeLabel: '', keeping: 'box', boxId: null, handover: '', memo: '' });
+const blank = () => ({
+  photo: null,
+  category: null,
+  catEtc: '',
+  color: null,
+  colorEtc: '',
+  day: today(0),
+  place: null,
+  placeLabel: '',
+  keeping: 'box',
+  boxId: null,
+  handover: '',
+  memo: '',
+});
 
 export default function FoundScreen() {
   const { user, store, nav, modal, toast, refresh } = useApp();
@@ -99,34 +112,31 @@ export default function FoundScreen() {
 
         {!priv ? (
           <Field title="사진">
-            <PhotoField photo={f.photo} onChange={(photo) => set({ photo })} />
-            <Text style={s.hint}>
-              {f.category === 'wallet' ? '신분증·카드 번호가 보이지 않게 찍어 주세요.' : '이름·학번·얼굴이 사진에 나오지 않게 찍어 주세요.'}
-            </Text>
+            <PhotoField edit photo={f.photo} onChange={(photo) => set({ photo })} />
+            <Text style={s.hint}>{f.category === 'wallet' ? '신분증·카드 번호가 보이지 않게 찍어 주세요.' : '이름·학번·얼굴이 사진에 나오지 않게 찍어 주세요.'}</Text>
           </Field>
         ) : (
           <Note text="개인정보 보호를 위해 이 품목은 사진과 메모를 받지 않아요." />
         )}
 
         <Field title="품목">
-          <Wrap>
-            {CATEGORIES.map((c) => (
-              <Chip key={c.id} label={c.label} on={f.category === c.id} onPress={() => set({ category: c.id })} />
-            ))}
-          </Wrap>
+          <Select title="품목 고르기" placeholder="품목을 골라 주세요" options={CATEGORIES} value={f.category} onChange={(category) => set({ category })} />
           {f.category === 'etc' ? (
             <Input value={f.catEtc} onChangeText={(catEtc) => set({ catEtc })} maxLength={20} placeholder="어떤 물건인가요? 예: 우산, 안경" style={{ marginTop: 10 }} autoFocus />
           ) : null}
         </Field>
 
         <Field title="색상">
-          <Wrap>
-            {COLORS.map((c) => (
-              <Chip key={c.id} label={c.label} dot={c.id} on={f.color === c.id} onPress={() => set({ color: c.id })} />
-            ))}
-          </Wrap>
+          <Select dot title="색상 고르기" placeholder="색상을 골라 주세요" options={COLORS} value={f.color} onChange={(color) => set({ color })} />
           {f.color === 'etc' ? (
-            <Input value={f.colorEtc} onChangeText={(colorEtc) => set({ colorEtc })} maxLength={12} placeholder="어떤 색인가요? 예: 하늘색, 분홍" style={{ marginTop: 10 }} autoFocus />
+            <Input
+              value={f.colorEtc}
+              onChangeText={(colorEtc) => set({ colorEtc })}
+              maxLength={12}
+              placeholder="어떤 색인가요? 예: 하늘색, 분홍"
+              style={{ marginTop: 10 }}
+              autoFocus
+            />
           ) : null}
         </Field>
 
@@ -186,7 +196,7 @@ export default function FoundScreen() {
           </Field>
         ) : null}
       </ScrollView>
-      <Bottom style={{ paddingBottom: 12 }}>
+      <Bottom>
         {err ? <Text style={s.err}>{err}</Text> : null}
         <Btn label="등록하기" onPress={submit} loading={busy} off={missing().length > 0} />
       </Bottom>
@@ -199,7 +209,17 @@ const s = StyleSheet.create({
   sub: { fontSize: 14, color: C.muted, marginTop: 4 },
   hint: { fontSize: 13, color: C.ink2, marginTop: 8 },
   err: { color: C.danger, fontSize: 14, fontWeight: '600', marginBottom: 8, textAlign: 'center' },
-  placeBtn: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 14, height: 50 },
+  placeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: C.line,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    height: 50,
+  },
   placeText: { flex: 1, fontSize: 15, color: C.brandInk, fontWeight: '600' },
   seg: { flexDirection: 'row', backgroundColor: '#ebebf1', borderRadius: 12, padding: 4 },
   segBtn: { flex: 1, height: 42, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },

@@ -25,6 +25,7 @@ import LoginScreen from './src/screens/LoginScreen';
 import PickPlaceScreen from './src/screens/PickPlaceScreen';
 import RegisterScreen from './src/screens/RegisterScreen';
 import MapScreen from './src/screens/MapScreen';
+import PhotoEditScreen from './src/screens/PhotoEditScreen';
 
 const SCREENS = {
   item: ItemScreen,
@@ -36,6 +37,7 @@ const SCREENS = {
   pickPlace: PickPlaceScreen,
   found: FoundScreen,
   map: MapScreen,
+  photoEdit: PhotoEditScreen,
 };
 
 const TABS = [

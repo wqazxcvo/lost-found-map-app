@@ -8,7 +8,7 @@ import { pleaseChoose } from '../util';
 import LoginCard from '../components/LoginCard';
 import PlacePicker from '../components/PlacePicker';
 import DayPicker from '../components/DayPicker';
-import { Bottom, Btn, Chip, Field, Header, Input, Note, Wrap } from '../components/ui';
+import { Bottom, Btn, Field, Header, Input, Select, Note } from '../components/ui';
 import { C } from '../theme';
 
 export default function LostScreen({ cat, catEtc = '' }) {
@@ -66,23 +66,22 @@ export default function LostScreen({ cat, catEtc = '' }) {
       <ScrollView scrollEnabled={scrollOn} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}>
         <Text style={s.sub}>품목과 색상이 같은 물건이 들어오면 바로 알려 드려요.</Text>
         <Field title="품목">
-          <Wrap>
-            {CATEGORIES.map((c) => (
-              <Chip key={c.id} label={c.label} on={f.category === c.id} onPress={() => set({ category: c.id })} />
-            ))}
-          </Wrap>
+          <Select title="품목 고르기" placeholder="품목을 골라 주세요" options={CATEGORIES} value={f.category} onChange={(category) => set({ category })} />
           {f.category === 'etc' ? (
             <Input value={f.catEtc} onChangeText={(catEtc) => set({ catEtc })} maxLength={20} placeholder="어떤 물건인가요? 예: 우산, 안경" style={{ marginTop: 10 }} autoFocus />
           ) : null}
         </Field>
         <Field title="색상">
-          <Wrap>
-            {COLORS.map((c) => (
-              <Chip key={c.id} label={c.label} dot={c.id} on={f.color === c.id} onPress={() => set({ color: c.id })} />
-            ))}
-          </Wrap>
+          <Select dot title="색상 고르기" placeholder="색상을 골라 주세요" options={COLORS} value={f.color} onChange={(color) => set({ color })} />
           {f.color === 'etc' ? (
-            <Input value={f.colorEtc} onChangeText={(colorEtc) => set({ colorEtc })} maxLength={12} placeholder="어떤 색인가요? 예: 하늘색, 분홍" style={{ marginTop: 10 }} autoFocus />
+            <Input
+              value={f.colorEtc}
+              onChangeText={(colorEtc) => set({ colorEtc })}
+              maxLength={12}
+              placeholder="어떤 색인가요? 예: 하늘색, 분홍"
+              style={{ marginTop: 10 }}
+              autoFocus
+            />
           ) : null}
           <Pressable style={s.toggle} onPress={() => set({ anyColor: !f.anyColor })}>
             <View style={{ flex: 1 }}>
