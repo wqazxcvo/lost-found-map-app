@@ -27,6 +27,8 @@ import PickPlaceScreen from './src/screens/PickPlaceScreen';
 import RegisterScreen from './src/screens/RegisterScreen';
 import MapScreen from './src/screens/MapScreen';
 import PhotoEditScreen from './src/screens/PhotoEditScreen';
+import ChatScreen from './src/screens/ChatScreen';
+import ChatsScreen from './src/screens/ChatsScreen';
 
 const SCREENS = {
   item: ItemScreen,
@@ -39,6 +41,8 @@ const SCREENS = {
   found: FoundScreen,
   map: MapScreen,
   photoEdit: PhotoEditScreen,
+  chat: ChatScreen,
+  chats: ChatsScreen,
 };
 
 const TABS = [
@@ -50,7 +54,7 @@ const TABS = [
 // 개발용: 웹 미리보기에서 사진 없이 흐름을 시험할 수 있게 열어 둬요 (설치한 앱에는 없어요)
 if (__DEV__ && Platform.OS === 'web') globalThis.__store = store;
 
-const EMPTY ={ items: [], myItems: [], myLost: [], myClaims: [], toReview: [], notifs: [] };
+const EMPTY = { items: [], myItems: [], myLost: [], myClaims: [], toReview: [], notifs: [], convs: [] };
 
 export default function App() {
   return (
@@ -79,15 +83,17 @@ function Main() {
   /* ── 데이터 ── */
   const refresh = useCallback(async () => {
     try {
-      const [items, myItems, myLost, myClaims, toReview, notifs] = await Promise.all([
+      const [items, myItems, myLost, myClaims, toReview, notifs, convs] = await Promise.all([
         store.fetchItems(),
         store.fetchMyItems(),
         store.fetchMyLost(),
         store.fetchMyClaims(),
         store.fetchClaimsToReview(),
         store.fetchNotifs(),
+        // 서버에 대화 표가 아직 없어도(SQL을 안 돌렸어도) 나머지는 잘 보이게
+        store.fetchConversations().catch((e) => (console.warn('대화 불러오기 실패', e), [])),
       ]);
-      setData({ items, myItems, myLost, myClaims, toReview, notifs });
+      setData({ items, myItems, myLost, myClaims, toReview, notifs, convs });
     } catch (e) {
       console.warn('불러오기 실패', e);
     } finally {
@@ -195,7 +201,8 @@ function Main() {
   const openFromNotice = useCallback(
     (d) => {
       if (!d) return;
-      if (d.kind === 'claim' && d.claim) nav.push('review', { id: d.claim });
+      if (d.kind === 'message' && d.conv) nav.push('chat', { id: d.conv });
+      else if (d.kind === 'claim' && d.claim) nav.push('review', { id: d.claim });
       else if (d.item) nav.push('item', { id: d.item });
     },
     [nav],
@@ -212,9 +219,10 @@ function Main() {
     };
   }, [refresh, openFromNotice]);
 
-  const unread = data.notifs.filter((n) => !n.read).length + data.toReview.length;
+  const unreadChats = data.convs.filter((c) => c.unread).length;
+  const unread = data.notifs.filter((n) => !n.read).length + data.toReview.length + unreadChats;
 
-  const ctx = { store, user, data, loaded, refresh, nav, toast, modal, requireLogin, push, enablePush, unread, tab };
+  const ctx = { store, user, data, loaded, refresh, nav, toast, modal, requireLogin, push, enablePush, unread, unreadChats, tab, top: stack[stack.length - 1] };
 
   const top = stack[stack.length - 1];
   const Top = top && SCREENS[top.name];
@@ -316,7 +324,16 @@ const st = StyleSheet.create({
   tabText: { fontSize: 12, color: C.muted, fontWeight: '600' },
   badge: { position: 'absolute', top: -1, right: -4, width: 9, height: 9, borderRadius: 5, backgroundColor: C.danger, borderWidth: 2, borderColor: '#fff' },
   toast: { position: 'absolute', left: 24, right: 24, alignItems: 'center', zIndex: 50 },
-  toastText: { backgroundColor: 'rgba(23,23,28,0.92)', color: '#fff', fontSize: 14.5, paddingHorizontal: 16, paddingVertical: 11, borderRadius: 12, overflow: 'hidden', textAlign: 'center' },
+  toastText: {
+    backgroundColor: 'rgba(23,23,28,0.92)',
+    color: '#fff',
+    fontSize: 14.5,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    borderRadius: 12,
+    overflow: 'hidden',
+    textAlign: 'center',
+  },
   dim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(15,15,25,0.45)', alignItems: 'center', justifyContent: 'center', padding: 24, zIndex: 60 },
   card: { width: '100%', maxWidth: 380, backgroundColor: '#fff', borderRadius: 22, padding: 22, alignItems: 'center', ...shadow },
   cardIco: { width: 54, height: 54, borderRadius: 27, backgroundColor: C.brandWeak, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },

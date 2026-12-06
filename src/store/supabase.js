@@ -69,6 +69,26 @@ const toNotif = (r) => ({
   createdAt: ms(r.created_at),
 });
 
+// 대화: 내가 주운 분(finder)인지 찾는 분(asker)인지에 따라 읽음·상대 이름이 달라져요
+const toConv = (r, me) => {
+  const role = r.finder === me ? 'finder' : 'asker';
+  const readAt = ms(role === 'finder' ? r.finder_read_at : r.asker_read_at);
+  return {
+    id: r.id,
+    itemId: r.item_id,
+    item: r.items ? toItem(r.items) : null,
+    role,
+    lastText: r.last_text || '',
+    lastAt: ms(r.last_at),
+    unread: !!r.last_text && r.last_sender !== me && ms(r.last_at) > readAt,
+    blocked: !!r.blocked_by,
+    blockedByMe: r.blocked_by === me,
+    createdAt: ms(r.created_at),
+  };
+};
+
+const toMsg = (r) => ({ id: r.id, convId: r.conv_id, sender: r.sender, body: r.body || '', photoPath: r.photo_path, createdAt: ms(r.created_at) });
+
 function check({ data, error }) {
   if (error) throw new Error(error.message);
   return data;
@@ -131,6 +151,21 @@ export function createSupabaseStore() {
     },
     async signOut() {
       await sb.auth.signOut();
+      user = null;
+    },
+    // 회원 탈퇴: 사진 파일을 먼저 지우고(실패해도 계속), 계정을 지우면 글·대화·알림이 같이 지워져요
+    async deleteAccount() {
+      const paths = check(await sb.rpc('my_photo_paths')) || {};
+      for (const bucket of ['items', 'claims', 'messages']) {
+        const list = paths[bucket] || [];
+        if (list.length)
+          await sb.storage
+            .from(bucket)
+            .remove(list)
+            .catch(() => {});
+      }
+      check(await sb.rpc('delete_account'));
+      await sb.auth.signOut({ scope: 'local' }).catch(() => {});
       user = null;
     },
 
@@ -240,12 +275,56 @@ export function createSupabaseStore() {
       await sb.rpc('forget_push_token', { p_token: token });
     },
 
+    // ── 개인 메시지 ──
+    async startConversation(itemId) {
+      return check(await sb.rpc('start_conversation', { p_item: itemId }));
+    },
+    async fetchConversations() {
+      if (!me()) return [];
+      const rows = check(await sb.from('conversations').select('*, items(*)').order('last_at', { ascending: false }).limit(200));
+      return rows.map((r) => toConv(r, me()));
+    },
+    async fetchConversation(id) {
+      const r = check(await sb.from('conversations').select('*, items(*)').eq('id', id).maybeSingle());
+      return r ? toConv(r, me()) : null;
+    },
+    async fetchMessages(convId) {
+      const rows = check(await sb.from('messages').select('*').eq('conv_id', convId).order('created_at', { ascending: true }).limit(500)).map(toMsg);
+      const paths = rows.filter((m) => m.photoPath).map((m) => m.photoPath);
+      if (paths.length) {
+        const { data } = await sb.storage.from('messages').createSignedUrls(paths, 60 * 60);
+        const url = Object.fromEntries((data || []).map((d) => [d.path, d.signedUrl]));
+        rows.forEach((m) => m.photoPath && (m.photoUrl = url[m.photoPath] || null));
+      }
+      return rows;
+    },
+    async sendMessage(convId, text, photo) {
+      const path = photo ? await upload('messages', photo) : null;
+      return check(await sb.rpc('send_message', { p_conv: convId, p_body: text || null, p_photo: path }));
+    },
+    async readConversation(convId) {
+      await sb.rpc('read_conversation', { p_conv: convId });
+    },
+    async blockConversation(convId, reason) {
+      check(await sb.rpc('block_conversation', { p_conv: convId, p_reason: reason || null }));
+    },
+    // 이 대화에 새 메시지가 오면 cb를 불러요 (실시간)
+    subscribeConversation(convId, cb) {
+      const ch = sb
+        .channel('conv-' + convId + '-' + randomId())
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `conv_id=eq.${convId}` }, cb)
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'conversations', filter: `id=eq.${convId}` }, cb)
+        .subscribe();
+      return () => sb.removeChannel(ch);
+    },
+
     // 새 물건·알림이 생기면 cb를 불러요 (실시간)
     subscribe(cb) {
       const ch = sb
         .channel('changes-' + randomId())
         .on('postgres_changes', { event: '*', schema: 'public', table: 'items' }, cb)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, cb)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations' }, cb)
         .subscribe();
       return () => sb.removeChannel(ch);
     },

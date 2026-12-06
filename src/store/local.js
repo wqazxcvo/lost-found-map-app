@@ -3,10 +3,10 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { catLabel } from '../catalog';
-import { matches, matchBody, randomId, sortNew } from './common';
+import { isDone, matches, matchBody, randomId, sortNew } from './common';
 
 const KEY = 'lf-native-demo-v1';
-const empty = () => ({ items: [], lost: [], claims: [], notifs: [], reports: [], user: null });
+const empty = () => ({ items: [], lost: [], claims: [], notifs: [], reports: [], convs: [], msgs: [], user: null });
 
 export function createLocalStore() {
   let db = null;
@@ -31,6 +31,25 @@ export function createLocalStore() {
     if (!me()) throw new Error('로그인이 필요해요');
   };
   const photoOf = (photo) => (photo ? `data:image/jpeg;base64,${photo.base64}` : null);
+
+  // 대화를 화면용으로 (supabase.js의 toConv와 같은 모양)
+  function toConv(c) {
+    const role = c.finder === me() ? 'finder' : 'asker';
+    const readAt = role === 'finder' ? c.finderReadAt : c.askerReadAt;
+    const item = db.items.find((i) => i.id === c.itemId) || null;
+    return {
+      id: c.id,
+      itemId: c.itemId,
+      item,
+      role,
+      lastText: c.lastText,
+      lastAt: c.lastAt,
+      unread: !!c.lastText && c.lastSender !== me() && c.lastAt > readAt,
+      blocked: !!c.blockedBy,
+      blockedByMe: c.blockedBy === me(),
+      createdAt: c.createdAt,
+    };
+  }
 
   function notice(toUid, kind, itemId, claimId, title, body) {
     db.notifs.push({ id: randomId(), toUid, kind, itemId, claimId, title, body, read: false, createdAt: Date.now() });
@@ -57,6 +76,22 @@ export function createLocalStore() {
     },
     async signOut() {
       await load();
+      db.user = null;
+      await save();
+      authListeners.forEach((f) => f(null));
+    },
+    async deleteAccount() {
+      await load();
+      const uid = me();
+      const myItems = new Set(db.items.filter((i) => i.owner === uid).map((i) => i.id));
+      const gone = new Set(db.convs.filter((c) => myItems.has(c.itemId) || c.finder === uid || c.asker === uid).map((c) => c.id));
+      db.items = db.items.filter((i) => !myItems.has(i.id));
+      db.lost = db.lost.filter((l) => l.owner !== uid);
+      db.claims = db.claims.filter((c) => c.claimant !== uid && !myItems.has(c.itemId));
+      db.notifs = db.notifs.filter((n) => n.toUid !== uid && !myItems.has(n.itemId));
+      db.reports = db.reports.filter((r) => r.reporter !== uid && !myItems.has(r.itemId));
+      db.convs = db.convs.filter((c) => !gone.has(c.id));
+      db.msgs = db.msgs.filter((m) => !gone.has(m.convId));
       db.user = null;
       await save();
       authListeners.forEach((f) => f(null));
@@ -89,6 +124,9 @@ export function createLocalStore() {
       db.items = db.items.filter((i) => i.id !== item.id);
       db.claims = db.claims.filter((c) => c.itemId !== item.id);
       db.notifs = db.notifs.filter((n) => n.itemId !== item.id);
+      const gone = new Set(db.convs.filter((c) => c.itemId === item.id).map((c) => c.id));
+      db.convs = db.convs.filter((c) => !gone.has(c.id));
+      db.msgs = db.msgs.filter((m) => !gone.has(m.convId));
       await save();
     },
 
@@ -184,6 +222,86 @@ export function createLocalStore() {
       const it = db.items.find((i) => i.id === id);
       if (it) it.reportCount = (it.reportCount || 0) + 1;
       await save();
+    },
+
+    // ── 개인 메시지 ──
+    async startConversation(itemId) {
+      await load();
+      need();
+      const it = db.items.find((i) => i.id === itemId);
+      if (!it) throw new Error('삭제되었거나 없는 물건이에요');
+      if (it.owner === me()) throw new Error('내가 올린 물건이에요');
+      const old = db.convs.find((c) => c.itemId === itemId && c.asker === me());
+      if (old) return old.id;
+      if (it.status !== 'open') throw new Error('이미 정리된 물건이에요');
+      const now = Date.now();
+      const c = {
+        id: randomId(),
+        itemId,
+        finder: it.owner,
+        asker: me(),
+        lastText: '',
+        lastSender: null,
+        lastAt: now,
+        finderReadAt: now,
+        askerReadAt: now,
+        blockedBy: null,
+        createdAt: now,
+      };
+      db.convs.push(c);
+      await save();
+      return c.id;
+    },
+    async fetchConversations() {
+      await load();
+      return db.convs
+        .filter((c) => me() && (c.finder === me() || c.asker === me()))
+        .map(toConv)
+        .sort((a, b) => b.lastAt - a.lastAt);
+    },
+    async fetchConversation(id) {
+      await load();
+      const c = db.convs.find((x) => x.id === id && (x.finder === me() || x.asker === me()));
+      return c ? toConv(c) : null;
+    },
+    async fetchMessages(convId) {
+      await load();
+      return db.msgs.filter((m) => m.convId === convId).sort((a, b) => a.createdAt - b.createdAt);
+    },
+    async sendMessage(convId, text, photo) {
+      await load();
+      need();
+      const c = db.convs.find((x) => x.id === convId && (x.finder === me() || x.asker === me()));
+      if (!c) throw new Error('대화를 찾을 수 없어요');
+      if (c.blockedBy) throw new Error('차단된 대화라 메시지를 보낼 수 없어요');
+      const it = db.items.find((i) => i.id === c.itemId);
+      if (!it || isDone(it)) throw new Error('물건을 찾아가서 대화가 끝났어요');
+      const body = (text || '').trim();
+      if (!body && !photo) throw new Error('보낼 내용을 적어 주세요');
+      const now = Date.now();
+      const m = { id: randomId(), convId, sender: me(), body, photoUrl: photoOf(photo), createdAt: now };
+      db.msgs.push(m);
+      Object.assign(c, { lastText: body.slice(0, 80) || '사진을 보냈어요', lastSender: me(), lastAt: now }, c.finder === me() ? { finderReadAt: now } : { askerReadAt: now });
+      await save();
+      return m.id;
+    },
+    async readConversation(convId) {
+      await load();
+      const c = db.convs.find((x) => x.id === convId);
+      if (!c) return;
+      if (c.finder === me()) c.finderReadAt = Date.now();
+      else if (c.asker === me()) c.askerReadAt = Date.now();
+      await save();
+    },
+    async blockConversation(convId) {
+      await load();
+      const c = db.convs.find((x) => x.id === convId);
+      if (c && !c.blockedBy) c.blockedBy = me();
+      await save();
+    },
+    subscribeConversation(convId, cb) {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
     },
 
     async savePushToken() {},

@@ -14,7 +14,14 @@ export default function ItemScreen({ id }) {
   const { store, user, data, nav, modal, toast, refresh, requireLogin } = useApp();
   const [it, setIt] = useState(undefined);
 
-  const load = useCallback(() => store.fetchItem(id).then(setIt).catch(() => setIt(null)), [id, store]);
+  const load = useCallback(
+    () =>
+      store
+        .fetchItem(id)
+        .then(setIt)
+        .catch(() => setIt(null)),
+    [id, store],
+  );
   useEffect(() => {
     load();
   }, [load, data]);
@@ -51,8 +58,7 @@ export default function ItemScreen({ id }) {
   const gone = !isVisible(it);
   const cat = catLabel(it);
 
-  const share = () =>
-    Share.share({ message: `[분실물 지도] ${cat}(${colorLabel(it)}) · ${placeText(it)}에 있어요. 혹시 네 거야?` }).catch(() => {});
+  const share = () => Share.share({ message: `[분실물 지도] ${cat}(${colorLabel(it)}) · ${placeText(it)}에 있어요. 혹시 네 거야?` }).catch(() => {});
 
   const report = () => {
     if (!requireLogin('신고하려면 로그인이 필요해요')) return;
@@ -105,6 +111,22 @@ export default function ItemScreen({ id }) {
       ],
     });
 
+  // 개인 메시지: 이미 대화가 있으면 그 대화로, 없으면 새로 만들어요
+  const myConv = data.convs.find((c) => c.itemId === it.id && c.role === 'asker');
+  const itemConvs = data.convs.filter((c) => c.itemId === it.id && c.role === 'finder');
+  const message = async () => {
+    if (!requireLogin('메시지를 보내려면 로그인이 필요해요')) return;
+    if (myConv) return nav.push('chat', { id: myConv.id });
+    try {
+      const cid = await store.startConversation(it.id);
+      refresh();
+      nav.push('chat', { id: cid });
+    } catch (e) {
+      toast(e.message || '대화를 열지 못했어요');
+    }
+  };
+  const openItemChats = () => (itemConvs.length === 1 ? nav.push('chat', { id: itemConvs[0].id }) : nav.push('chats', { itemId: it.id }));
+
   const claim = () => {
     if (!requireLogin('찾아갔다고 알리려면 로그인이 필요해요')) return;
     nav.push('claim', { id: it.id });
@@ -128,7 +150,13 @@ export default function ItemScreen({ id }) {
         <View style={s.body}>
           <View style={s.titleRow}>
             <Text style={s.h2}>{cat}</Text>
-            {gone ? <Tag text="수령 완료" /> : it.pendingClaimAt ? <Tag text="수령 확인 중" kind="warn" /> : <Tag text={it.keeping === 'self' ? '직접 보관 중' : '보관 중'} kind="brand" />}
+            {gone ? (
+              <Tag text="수령 완료" />
+            ) : it.pendingClaimAt ? (
+              <Tag text="수령 확인 중" kind="warn" />
+            ) : (
+              <Tag text={it.keeping === 'self' ? '직접 보관 중' : '보관 중'} kind="brand" />
+            )}
           </View>
 
           <View style={s.facts}>
@@ -165,7 +193,7 @@ export default function ItemScreen({ id }) {
           <View style={s.howto}>
             <Text style={s.howtoT}>찾아가는 방법</Text>
             <Text style={s.howtoB}>
-              {(box ? `${box.name}에 가서 학생증을 보여 주고 찾아가세요.` : '위의 전달 방법대로 주운 분을 만나 받아 가세요.') +
+              {(box ? `${box.name}에 가서 학생증을 보여 주고 찾아가세요.` : '위의 전달 방법대로 주운 분을 만나 받아 가세요. 만날 시간·장소는 아래 "메시지"로 정할 수 있어요.') +
                 (mine
                   ? '\n\n내가 올린 글이에요. 주인이 화면 아래 "찾아갔어요" 버튼을 누르면 알림이 와요. "내 물건"에서 사진을 보고 확인해 주시면 글이 정리돼요.'
                   : gone
@@ -182,16 +210,20 @@ export default function ItemScreen({ id }) {
         {mine ? (
           <View style={s.row}>
             <Text style={s.mineNote}>내가 올린 물건이에요</Text>
+            {itemConvs.length ? <Btn kind="soft" icon="chatbubbles-outline" label={`메시지 ${itemConvs.length}`} onPress={openItemChats} small style={{ height: 46 }} /> : null}
             <Btn kind="danger" icon="trash-outline" label="글 삭제" onPress={del} small style={{ height: 46 }} />
           </View>
         ) : gone ? (
-          <Btn label="이미 정리된 물건이에요" disabled />
-        ) : myClaim ? (
-          <Btn kind="soft" icon="checkmark" label="확인 요청을 보냈어요" disabled />
+          myConv ? (
+            <Btn kind="ghost" icon="chatbubbles-outline" label="대화 기록 보기" onPress={message} />
+          ) : (
+            <Btn label="이미 정리된 물건이에요" disabled />
+          )
         ) : (
           <View style={s.row}>
             <Btn kind="ghost" icon="share-social-outline" onPress={share} style={{ width: 56, paddingHorizontal: 0 }} />
-            <Btn label="찾아갔어요" onPress={claim} style={{ flex: 1 }} />
+            <Btn kind="soft" icon="chatbubble-ellipses-outline" label="메시지" onPress={message} style={{ paddingHorizontal: 14 }} />
+            {myClaim ? <Btn kind="soft" icon="checkmark" label="확인 요청 보냄" disabled style={{ flex: 1 }} /> : <Btn label="찾아갔어요" onPress={claim} style={{ flex: 1 }} />}
           </View>
         )}
       </Bottom>

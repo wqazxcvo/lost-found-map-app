@@ -10,6 +10,7 @@ import { timeAgo } from '../util';
 import { currentPushToken } from '../lib/push';
 import LoginCard from '../components/LoginCard';
 import PushCard from '../components/PushCard';
+import ConvRow from '../components/ConvRow';
 import { Btn, ColorDot, IconBtn, Ionicons, ItemRow, Section, Tag } from '../components/ui';
 import { C, R, shadow } from '../theme';
 
@@ -69,6 +70,37 @@ export default function MeScreen() {
       ],
     });
 
+  // 회원 탈퇴: 한 번 설명하고, 한 번 더 물어본 뒤 지워요
+  const withdraw = () =>
+    modal({
+      icon: 'person-remove-outline',
+      iconColor: C.danger,
+      iconBg: C.dangerWeak,
+      title: '회원 탈퇴할까요?',
+      body: '탈퇴하면 아래 기록이 모두 지워지고 되돌릴 수 없어요.\n\n· 내가 올린 물건 글과 사진\n· 찾고 있는 물건 등록\n· 확인 요청 · 알림\n· 주고받은 메시지 (상대 화면에서도 사라져요)\n\n같은 학교 메일로 다시 가입할 수는 있어요.',
+      actions: [{ label: '취소' }, { label: '다음', primary: true, onPress: () => setTimeout(confirmWithdraw, 250) }],
+    });
+  const confirmWithdraw = () =>
+    modal({
+      icon: 'warning-outline',
+      iconColor: C.danger,
+      iconBg: C.dangerWeak,
+      title: '정말 탈퇴할까요?',
+      body: `${user.email} 계정과 기록을 지금 지워요.`,
+      actions: [
+        { label: '취소' },
+        {
+          label: '탈퇴하기',
+          danger: true,
+          onPress: act(async () => {
+            const t = await currentPushToken();
+            if (t) await store.forgetPushToken(t).catch(() => {});
+            await store.deleteAccount();
+          }, '탈퇴했어요. 그동안 고마웠어요.'),
+        },
+      ],
+    });
+
   return (
     <ScrollView
       contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 32 }}
@@ -102,6 +134,14 @@ export default function MeScreen() {
           ))}
         </Section>
       ) : null}
+
+      <Section title="대화" count={data.convs.filter((c) => c.unread).length || undefined}>
+        {data.convs.length ? (
+          data.convs.map((c) => <ConvRow key={c.id} conv={c} onPress={() => nav.push('chat', { id: c.id })} />)
+        ) : (
+          <Text style={s.none}>아직 대화가 없어요. 물건 글에서 "메시지"를 눌러 시작할 수 있어요.</Text>
+        )}
+      </Section>
 
       <Section title="알림">
         {data.notifs.length ? (
@@ -185,6 +225,9 @@ export default function MeScreen() {
           </View>
           <Btn small kind="ghost" label="로그아웃" onPress={logout} />
         </View>
+        <Pressable onPress={withdraw} hitSlop={8} style={s.withdraw}>
+          <Text style={s.withdrawT}>회원 탈퇴</Text>
+        </Pressable>
       </Section>
     </ScrollView>
   );
@@ -199,5 +242,7 @@ const s = StyleSheet.create({
   t: { fontSize: 15, fontWeight: '700', color: C.ink },
   b: { fontSize: 13.5, color: C.ink2, marginTop: 1 },
   when: { fontSize: 12, color: C.muted, marginTop: 2 },
+  withdraw: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 12, marginTop: 4 },
+  withdrawT: { fontSize: 13, color: C.muted, textDecorationLine: 'underline' },
   none: { fontSize: 14, color: C.muted, paddingVertical: 10, textAlign: 'center' },
 });
