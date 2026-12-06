@@ -13,6 +13,12 @@ export function isVisible(it, now = Date.now()) {
   return true;
 }
 
+// 주인이 찾아가서 정리된 물건 (글은 지우지 않고 기록으로 남겨요)
+// 수령 확인 요청 뒤 7일 동안 답이 없어 자동 완료된 것도 포함해요.
+export function isDone(it, now = Date.now()) {
+  return it.status === 'done' || (it.status === 'open' && !!it.pendingClaimAt && now - it.pendingClaimAt > 7 * DAY);
+}
+
 export const sortNew = (a, b) => b.createdAt - a.createdAt;
 
 // 같은 물건인지: 품목이 같고, 색이 같거나 "색 무관"으로 알림을 걸었을 때

@@ -5,4 +5,4 @@ import { createLocalStore } from './local';
 import { createSupabaseStore } from './supabase';
 
 export const store = SUPABASE_URL && SUPABASE_ANON_KEY ? createSupabaseStore() : createLocalStore();
-export { isVisible, today, DAY } from './common';
+export { isDone, isVisible, today, DAY } from './common';

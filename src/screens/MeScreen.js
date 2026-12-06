@@ -5,7 +5,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'r
 import { useInsets } from '../lib/insets';
 import { useApp } from '../AppContext';
 import { catLabel, colorLabel } from '../catalog';
-import { isVisible } from '../store';
+import { isDone, isVisible } from '../store';
 import { timeAgo } from '../util';
 import { currentPushToken } from '../lib/push';
 import LoginCard from '../components/LoginCard';
@@ -41,7 +41,11 @@ export default function MeScreen() {
   };
 
   const openNotif = (n) => {
-    if (!n.read) store.markRead(n.id).then(refresh).catch(() => {});
+    if (!n.read)
+      store
+        .markRead(n.id)
+        .then(refresh)
+        .catch(() => {});
     if (n.kind === 'claim' && n.claimId) nav.push('review', { id: n.claimId });
     else if (n.itemId) nav.push('item', { id: n.itemId });
   };
@@ -152,12 +156,15 @@ export default function MeScreen() {
 
       <Section title="내가 올린 물건">
         {data.myItems.length ? (
-          data.myItems.map((it) => (
+          // 아직 보관 중인 물건을 위에, 찾아간·정리된 물건은 아래에 (기록은 그대로 남아요)
+          [...data.myItems.filter((it) => isVisible(it)), ...data.myItems.filter((it) => !isVisible(it))].map((it) => (
             <ItemRow
               key={it.id}
               item={it}
               onPress={() => nav.push('item', { id: it.id })}
-              right={isVisible(it) ? it.pendingClaimAt ? <Tag text="수령 확인 중" kind="warn" /> : <Tag text="보관 중" kind="brand" /> : <Tag text="정리됨" />}
+              right={
+                isVisible(it) ? it.pendingClaimAt ? <Tag text="수령 확인 중" kind="warn" /> : <Tag text="보관 중" kind="brand" /> : <Tag text={isDone(it) ? '찾아감' : '정리됨'} />
+              }
             />
           ))
         ) : (

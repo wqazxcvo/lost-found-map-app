@@ -42,7 +42,11 @@ export default function FindScreen() {
     () => (cat === '__none' ? filterItems(data.items, { days, keep }).filter((i) => (i.catEtc || '').replace(/\s/g, '').includes(q)) : []),
     [cat, data.items, days, keep, q],
   );
-  const shown = cat === '__none' ? etcHits : box ? inBox(filtered, box) : filtered;
+  // 주인이 찾아간 물건은 지우지 않고 목록 맨 아래에 "찾아감"으로 남겨요 (지도에는 안 보여요)
+  const doneItems = useMemo(() => filterItems(data.items, { cat: realCat, days, keep, done: true }), [data.items, realCat, days, keep]);
+  const openItems = cat === '__none' ? etcHits : box ? inBox(filtered, box) : filtered;
+  const doneShown = cat === '__none' ? [] : box ? inBox(doneItems, box) : doneItems;
+  const shown = [...openItems, ...doneShown];
   const list = more ? shown : shown.slice(0, LIMIT);
 
   const mapData = useMemo(() => ({ pins: mapPins(filtered, box), fitKey: 'all-' + visits, interactive: true }), [filtered, box, visits]);
@@ -156,40 +160,40 @@ export default function FindScreen() {
 
         {/* 검색 + 필터 버튼 + 품목 */}
         <View style={s.searchCard}>
-        <View style={s.search}>
-          <Ionicons name="search" size={20} color={C.brand} />
-          <TextInput
-            value={text}
-            onChangeText={onSearch}
-            placeholder="어떤 물건을 잃어버리셨나요?"
-            placeholderTextColor={C.muted}
-            returnKeyType="search"
-            onSubmitEditing={toList}
-            style={s.searchInput}
-          />
-          {text ? <IconBtn icon="close-circle" size={20} color={C.muted} label="검색어 지우기" onPress={() => onSearch('')} /> : null}
-          <Pressable accessibilityRole="button" accessibilityLabel="필터" onPress={() => setSheet('filter')} style={[s.filterBtn, filterCount > 0 && s.filterBtnOn]}>
-            <Ionicons name="options-outline" size={20} color={filterCount ? C.brand : C.ink2} />
-            {filterCount ? <Text style={s.filterNum}>{filterCount}</Text> : null}
-          </Pressable>
-        </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={s.catRow}>
-          {CAT_ROW.map((c) => {
-            const on = c.id ? realCat === c.id : !realCat && cat !== '__none';
-            return (
-              <Pressable
-                key={c.id || 'all'}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                onPress={() => (c.id ? pickCat(c.id) : onSearch(''))}
-                style={({ pressed }) => [s.catChip, on && s.catChipOn, pressed && { opacity: 0.7 }]}
-              >
-                <Ionicons name={c.icon} size={17} color={on ? '#fff' : C.ink2} />
-                <Text style={[s.catChipText, on && { color: '#fff' }]}>{c.short || c.label}</Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+          <View style={s.search}>
+            <Ionicons name="search" size={20} color={C.brand} />
+            <TextInput
+              value={text}
+              onChangeText={onSearch}
+              placeholder="어떤 물건을 잃어버리셨나요?"
+              placeholderTextColor={C.muted}
+              returnKeyType="search"
+              onSubmitEditing={toList}
+              style={s.searchInput}
+            />
+            {text ? <IconBtn icon="close-circle" size={20} color={C.muted} label="검색어 지우기" onPress={() => onSearch('')} /> : null}
+            <Pressable accessibilityRole="button" accessibilityLabel="필터" onPress={() => setSheet('filter')} style={[s.filterBtn, filterCount > 0 && s.filterBtnOn]}>
+              <Ionicons name="options-outline" size={20} color={filterCount ? C.brand : C.ink2} />
+              {filterCount ? <Text style={s.filterNum}>{filterCount}</Text> : null}
+            </Pressable>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={s.catRow}>
+            {CAT_ROW.map((c) => {
+              const on = c.id ? realCat === c.id : !realCat && cat !== '__none';
+              return (
+                <Pressable
+                  key={c.id || 'all'}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  onPress={() => (c.id ? pickCat(c.id) : onSearch(''))}
+                  style={({ pressed }) => [s.catChip, on && s.catChipOn, pressed && { opacity: 0.7 }]}
+                >
+                  <Ionicons name={c.icon} size={17} color={on ? '#fff' : C.ink2} />
+                  <Text style={[s.catChipText, on && { color: '#fff' }]}>{c.short || c.label}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
         </View>
 
         {active.length ? (
@@ -218,7 +222,7 @@ export default function FindScreen() {
           <View style={[s.secHead, { marginTop: 26 }]}>
             <Text style={s.h2}>
               {title}
-              {shown.length ? <Text style={{ color: C.brand }}> {shown.length}</Text> : null}
+              {openItems.length ? <Text style={{ color: C.brand }}> {openItems.length}</Text> : null}
             </Text>
             {shown.length > LIMIT ? <MoreLink label={more ? '접기' : '더 보기'} onPress={() => setMore((m) => !m)} /> : null}
           </View>
@@ -243,7 +247,7 @@ export default function FindScreen() {
               }}
               style={{ flex: 1 }}
             />
-            <Btn label={`${shown.length}건 보기`} onPress={() => (setSheet(null), toList())} style={{ flex: 2 }} />
+            <Btn label={`${openItems.length}건 보기`} onPress={() => (setSheet(null), toList())} style={{ flex: 2 }} />
           </View>
         }
       >
@@ -276,7 +280,6 @@ export default function FindScreen() {
           ))}
         </Wrap>
       </Sheet>
-
     </View>
   );
 }

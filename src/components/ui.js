@@ -7,6 +7,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { C, R, shadow } from '../theme';
 import { catLabel, colorById, colorLabel, isPrivate, placeText } from '../catalog';
 import { timeAgo } from '../util';
+import { isDone } from '../store/common';
 
 export { Ionicons };
 
@@ -135,8 +136,9 @@ export function Thumb({ item, size = 64, style }) {
 }
 
 export function ItemRow({ item, onPress, right }) {
+  const done = isDone(item);
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [S.row, pressed && { opacity: 0.8 }]}>
+    <Pressable onPress={onPress} style={({ pressed }) => [S.row, done && S.rowDone, pressed && { opacity: 0.8 }]}>
       <Thumb item={item} />
       <View style={S.rowMain}>
         <View style={S.rowTitle}>
@@ -149,7 +151,7 @@ export function ItemRow({ item, onPress, right }) {
         </Text>
         <Text style={S.rowWhen}>{timeAgo(item.createdAt)}</Text>
       </View>
-      {right !== undefined ? right : item.pendingClaimAt ? <Tag text="수령 확인 중" kind="warn" /> : null}
+      {right !== undefined ? right : done ? <Tag text="찾아감" /> : item.pendingClaimAt ? <Tag text="수령 확인 중" kind="warn" /> : null}
     </Pressable>
   );
 }
@@ -319,6 +321,7 @@ export const S = StyleSheet.create({
   noteText: { flex: 1, fontSize: 13.5, lineHeight: 20, color: C.brandInk },
   thumbPh: { borderRadius: 12, backgroundColor: '#eeeef3', alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: R, padding: 10, marginBottom: 8, ...shadow },
+  rowDone: { opacity: 0.55 },
   rowMain: { flex: 1, gap: 1 },
   rowTitle: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   rowStrong: { fontSize: 16, fontWeight: '700', color: C.ink, marginRight: 2 },

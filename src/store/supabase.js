@@ -78,7 +78,11 @@ function check({ data, error }) {
 // 서버에 아직 그 칸이 없으면(업데이트 SQL을 안 돌렸으면) 그 칸만 빼고 다시 저장해요.
 async function insertWithExtras(sb, table, row, extras) {
   const clean = Object.fromEntries(Object.entries(extras).filter(([, v]) => v !== null && v !== '' && v !== undefined));
-  let res = await sb.from(table).insert({ ...row, ...clean }).select('id').single();
+  let res = await sb
+    .from(table)
+    .insert({ ...row, ...clean })
+    .select('id')
+    .single();
   if (res.error && Object.keys(clean).length && /column|schema cache/i.test(res.error.message)) {
     console.warn('서버에 새 칸이 아직 없어요. supabase/update-2026-12-05.sql 을 실행해 주세요.', res.error.message);
     res = await sb.from(table).insert(row).select('id').single();
@@ -132,9 +136,7 @@ export function createSupabaseStore() {
 
     async fetchItems() {
       const since = new Date(Date.now() - 30 * DAY).toISOString();
-      const rows = check(
-        await sb.from('items').select('*').eq('status', 'open').gte('created_at', since).order('created_at', { ascending: false }).limit(500),
-      );
+      const rows = check(await sb.from('items').select('*').in('status', ['open', 'done']).gte('created_at', since).order('created_at', { ascending: false }).limit(500));
       return rows.map(toItem);
     },
     async fetchItem(id) {
@@ -199,9 +201,7 @@ export function createSupabaseStore() {
     },
     async fetchClaimsToReview() {
       if (!me()) return [];
-      const rows = check(
-        await sb.from('claims').select('*, items!inner(*)').eq('items.owner', me()).eq('status', 'pending').order('created_at', { ascending: false }),
-      );
+      const rows = check(await sb.from('claims').select('*, items!inner(*)').eq('items.owner', me()).eq('status', 'pending').order('created_at', { ascending: false }));
       return rows.map(toClaim);
     },
     async fetchClaim(id) {

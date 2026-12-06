@@ -1,7 +1,7 @@
 // 찾기 화면과 "지도 크게 보기" 화면이 같이 쓰는 걸러내기 규칙
 
 import { BOXES, catLabel } from '../catalog';
-import { isVisible, today } from '../store';
+import { isDone, isVisible, today } from '../store';
 import { boxPins } from '../components/KakaoMap';
 
 // keep: 'all' 전체 | 'box' 보관함에 있는 물건 | 'self' 주운 분이 직접 보관
@@ -11,10 +11,11 @@ export const KEEPS = [
   { id: 'self', label: '주운 분이 직접 보관' },
 ];
 
-export function filterItems(items, { cat, days, keep }) {
+// done: true면 아직 있는 물건 대신 주인이 찾아간 물건을 걸러요
+export function filterItems(items, { cat, days, keep, done }) {
   return items.filter(
     (i) =>
-      isVisible(i) &&
+      (done ? isDone(i) : isVisible(i)) &&
       (!cat || i.category === cat) &&
       (!days || (i.foundOn || '') >= today(days - 1)) &&
       (keep === 'box' ? i.keeping !== 'self' : keep === 'self' ? i.keeping === 'self' : true),
