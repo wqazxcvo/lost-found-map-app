@@ -10,6 +10,7 @@ import * as Notifications from 'expo-notifications';
 import { AppCtx } from './src/AppContext';
 import { store } from './src/store';
 import { pushAvailable, pushStatus, registerPush } from './src/lib/push';
+import { applyUpdateNow, downloadUpdateQuietly } from './src/lib/updates';
 import { Ionicons } from './src/components/ui';
 import { C, shadow } from './src/theme';
 
@@ -92,6 +93,13 @@ function Main() {
     } finally {
       setLoaded(true);
     }
+  }, []);
+
+  // 새 버전이 올라와 있으면 받아요 (자세한 건 src/lib/updates.js)
+  useEffect(() => {
+    applyUpdateNow();
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && downloadUpdateQuietly());
+    return () => sub.remove();
   }, []);
 
   useEffect(() => {
